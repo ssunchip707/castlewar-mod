@@ -1,9 +1,23 @@
 package com.castlewar.game;
 
 import com.castlewar.registry.CwBlocks;
+import net.minecraft.block.BedBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.FenceBlock;
+import net.minecraft.block.HorizontalFacingBlock;
+import net.minecraft.block.LanternBlock;
+import net.minecraft.block.PaneBlock;
+import net.minecraft.block.StairsBlock;
+import net.minecraft.block.WallBlock;
+import net.minecraft.block.enums.BedPart;
+import net.minecraft.block.enums.BlockHalf;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.math.Direction;
+
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
@@ -64,139 +78,299 @@ public class CastleBuilder {
 		world.setBlockState(pos, state, FLAGS);
 	}
 
+	/** 성 로컬 좌표 도우미: +x 가 성문(상대 성) 방향. facing 에 따라 x 를 뒤집는다. */
+	private static class L {
+		final ServerWorld w;
+		final BlockPos o;
+		final int f;
+		final List<BlockPos> connect = new ArrayList<>();
+		final BlockPos.Mutable m = new BlockPos.Mutable();
+
+		L(ServerWorld w, CastleData c) {
+			this.w = w;
+			this.o = c.center;
+			this.f = c.facing;
+		}
+
+		BlockPos pos(int x, int y, int z) {
+			return new BlockPos(o.getX() + x * f, o.getY() + y, o.getZ() + z);
+		}
+
+		Direction d(Direction local) {
+			return (f < 0 && local.getAxis() == Direction.Axis.X) ? local.getOpposite() : local;
+		}
+
+		void set(int x, int y, int z, BlockState s) {
+			w.setBlockState(m.set(o.getX() + x * f, o.getY() + y, o.getZ() + z), s, FLAGS);
+			Block b = s.getBlock();
+			if (b instanceof FenceBlock || b instanceof PaneBlock || b instanceof WallBlock) connect.add(pos(x, y, z));
+		}
+
+		void set(int x, int y, int z, Block b) {
+			set(x, y, z, b.getDefaultState());
+		}
+
+		void fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState s) {
+			for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++)
+				for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++)
+					for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++)
+						set(x, y, z, s);
+		}
+
+		void fill(int x1, int y1, int z1, int x2, int y2, int z2, Block b) {
+			fill(x1, y1, z1, x2, y2, z2, b.getDefaultState());
+		}
+
+		BlockState facing(Block b, Direction local) {
+			return b.getDefaultState().with(Properties.HORIZONTAL_FACING, d(local));
+		}
+
+		BlockState stair(Block b, Direction local) {
+			return b.getDefaultState().with(StairsBlock.FACING, d(local));
+		}
+
+		/** 울타리/판유리/담장 연결 모양 다시 계산 */
+		void finish() {
+			for (BlockPos p : connect) {
+				BlockState s = w.getBlockState(p);
+				w.setBlockState(p, Block.postProcessState(s, w, p), FLAGS);
+			}
+		}
+	}
+
 	public static void buildCastle(ServerWorld world, CastleData c) {
-		BlockPos o = c.center;
+		L l = new L(world, c);
 		int H = CastleData.HALF;
 		BlockState wall = Blocks.STONE_BRICKS.getDefaultState();
 		BlockState floor = Blocks.POLISHED_ANDESITE.getDefaultState();
 		BlockState trim = (c.team == CwTeam.RED ? Blocks.RED_CONCRETE : Blocks.BLUE_CONCRETE).getDefaultState();
 		BlockState wool = (c.team == CwTeam.RED ? Blocks.RED_WOOL : Blocks.BLUE_WOOL).getDefaultState();
-		BlockPos.Mutable m = new BlockPos.Mutable();
 
 		// 바닥
-		for (int dx = -H; dx <= H; dx++)
-			for (int dz = -H; dz <= H; dz++)
-				set(world, m.set(o.getX() + dx, o.getY() - 1, o.getZ() + dz), floor);
+		l.fill(-H, -1, -H, H, -1, H, floor);
 
 		// 성벽 + 성가퀴
 		for (int dx = -H; dx <= H; dx++) {
 			for (int dz = -H; dz <= H; dz++) {
 				if (Math.abs(dx) != H && Math.abs(dz) != H) continue;
-				for (int dy = 0; dy < CastleData.WALL_HEIGHT; dy++) {
-					set(world, m.set(o.getX() + dx, o.getY() + dy, o.getZ() + dz), dy == CastleData.WALL_HEIGHT - 1 ? trim : wall);
-				}
-				if (((dx + dz) & 1) == 0) set(world, m.set(o.getX() + dx, o.getY() + CastleData.WALL_HEIGHT, o.getZ() + dz), wall);
+				for (int dy = 0; dy < CastleData.WALL_HEIGHT; dy++) l.set(dx, dy, dz, dy == CastleData.WALL_HEIGHT - 1 ? trim : wall);
+				if (((dx + dz) & 1) == 0) l.set(dx, CastleData.WALL_HEIGHT, dz, wall);
 			}
 		}
 
 		// 꼭짓점 탑 4개
 		int T = CastleData.TOWER_HALF;
-		for (int i = 0; i < 4; i++) {
-			BlockPos top = c.towerTop(i);
-			for (int dx = -T; dx <= T; dx++) {
-				for (int dz = -T; dz <= T; dz++) {
-					for (int dy = 0; dy < CastleData.TOWER_HEIGHT; dy++) {
-						BlockState s = dy == CastleData.TOWER_HEIGHT - 1 ? trim : wall;
-						set(world, m.set(top.getX() + dx, o.getY() + dy, top.getZ() + dz), s);
+		for (int sx = -1; sx <= 1; sx += 2) {
+			for (int sz = -1; sz <= 1; sz += 2) {
+				int tx = sx * H, tz = sz * H;
+				for (int dx = -T; dx <= T; dx++) {
+					for (int dz = -T; dz <= T; dz++) {
+						for (int dy = 0; dy < CastleData.TOWER_HEIGHT; dy++)
+							l.set(tx + dx, dy, tz + dz, dy == CastleData.TOWER_HEIGHT - 1 ? trim : wall);
+						boolean edge = Math.abs(dx) == T || Math.abs(dz) == T;
+						if (edge && ((dx + dz) & 1) == 0) l.set(tx + dx, CastleData.TOWER_HEIGHT, tz + dz, wall);
 					}
-					boolean edge = Math.abs(dx) == T || Math.abs(dz) == T;
-					if (edge && ((dx + dz) & 1) == 0) set(world, m.set(top.getX() + dx, top.getY(), top.getZ() + dz), wall);
 				}
+				// 깃발: 울타리 기둥 + 양털
+				l.set(tx + T, CastleData.TOWER_HEIGHT + 1, tz + T, Blocks.OAK_FENCE);
+				l.set(tx + T, CastleData.TOWER_HEIGHT + 2, tz + T, Blocks.OAK_FENCE);
+				l.set(tx + T, CastleData.TOWER_HEIGHT + 3, tz + T, wool);
 			}
-			// 깃발 대신 양털 기둥
-			set(world, m.set(top.getX() + T, top.getY() + 1, top.getZ() + T), wool);
-			set(world, m.set(top.getX() - T, top.getY() + 1, top.getZ() - T), wool);
 		}
 
-		// 성문
-		for (BlockPos p : BlockPos.iterate(c.gateMin(), c.gateMax())) set(world, p, CwBlocks.CASTLE_GATE.getDefaultState());
+		// 성문 + 성문 위 아치 장식
+		for (int dz = -CastleData.GATE_HALF_WIDTH; dz <= CastleData.GATE_HALF_WIDTH; dz++)
+			for (int dy = 0; dy < CastleData.GATE_HEIGHT; dy++)
+				l.set(H, dy, dz, CwBlocks.CASTLE_GATE);
+		l.fill(H + 1, CastleData.GATE_HEIGHT, -3, H + 1, CastleData.GATE_HEIGHT, 3, Blocks.CHISELED_STONE_BRICKS);
+		l.set(H + 1, CastleData.GATE_HEIGHT - 1, -3, l.stair(Blocks.STONE_BRICK_STAIRS, Direction.WEST).with(StairsBlock.HALF, BlockHalf.TOP));
+		l.set(H + 1, CastleData.GATE_HEIGHT - 1, 3, l.stair(Blocks.STONE_BRICK_STAIRS, Direction.WEST).with(StairsBlock.HALF, BlockHalf.TOP));
+		l.set(H + 1, CastleData.GATE_HEIGHT + 1, 0, wool);
 
-		buildKeep(world, c, wall, trim);
+		buildKeep(l, wall, trim);
+		buildYard(l, c, wool);
+		l.finish();
 	}
 
 	/**
-	 * 중앙 타워: 7x7, 안쪽 5x5 둘레를 따라 올라가는 나선 계단 (15칸),
-	 * 가운데는 3x3 기둥, 지붕 위에 코어 3x3x3.
-	 * 입구는 성문 쪽 벽.
+	 * 중앙 타워: 11x11, 앞뒤로 뚫린 1층 통로(3칸 폭),
+	 * 안쪽 둘레(폭 3칸)를 따라 한 바퀴 도는 공중 나선 계단, 지붕 위에 코어 3x3x3.
 	 */
-	private static void buildKeep(ServerWorld world, CastleData c, BlockState wall, BlockState trim) {
-		BlockPos o = c.center;
+	private static void buildKeep(L l, BlockState wall, BlockState trim) {
 		int K = CastleData.KEEP_HALF;
 		int R = CastleData.KEEP_ROOF;
-		int f = c.facing;
-		BlockPos.Mutable m = new BlockPos.Mutable();
+		int N = CastleData.KEEP_STEPS;
 		BlockState air = Blocks.AIR.getDefaultState();
-		BlockState light = Blocks.SEA_LANTERN.getDefaultState();
 
 		// 바깥 벽 + 내부 비우기
-		for (int dx = -K; dx <= K; dx++) {
+		for (int dx = -K; dx <= K; dx++)
 			for (int dz = -K; dz <= K; dz++) {
 				boolean edge = Math.abs(dx) == K || Math.abs(dz) == K;
-				for (int dy = 0; dy < R; dy++) {
-					set(world, m.set(o.getX() + dx, o.getY() + dy, o.getZ() + dz), edge ? (dy == R - 1 ? trim : wall) : air);
-				}
+				for (int dy = 0; dy < R; dy++) l.set(dx, dy, dz, edge ? (dy == R - 1 ? trim : wall) : air);
 			}
-		}
-		// 가운데 3x3 기둥 (조명 포함)
+		// 가운데 3x3 기둥 (바다 랜턴 조명)
 		for (int dx = -1; dx <= 1; dx++)
 			for (int dz = -1; dz <= 1; dz++)
 				for (int dy = 0; dy < R; dy++) {
-					boolean lamp = (dx == 0 || dz == 0) && !(dx == 0 && dz == 0) && dy % 5 == 2;
-					set(world, m.set(o.getX() + dx, o.getY() + dy, o.getZ() + dz), lamp ? light : wall);
+					boolean lamp = (dx == 0 || dz == 0) && !(dx == 0 && dz == 0) && dy % 4 == 2;
+					l.set(dx, dy, dz, lamp ? Blocks.SEA_LANTERN.getDefaultState() : wall);
 				}
-
-		// 안쪽 5x5 둘레 칸 순서 (입구 칸부터 한 바퀴)
-		java.util.List<int[]> ring = new java.util.ArrayList<>();
-		int[][] corners = {{2, 0}, {2, 2}, {-2, 2}, {-2, -2}, {2, -2}, {2, 0}};
-		int[] cur = {2, 0};
-		ring.add(new int[]{2, 0});
-		for (int ci = 1; ci < corners.length; ci++) {
-			int[] t = corners[ci];
-			while (cur[0] != t[0] || cur[1] != t[1]) {
-				cur = new int[]{cur[0] + Integer.signum(t[0] - cur[0]), cur[1] + Integer.signum(t[1] - cur[1])};
-				if (cur[0] == 2 && cur[1] == 0) break;
-				ring.add(cur);
+		// 나선 계단: 각도에 따라 0..N-1 번 칸, 0번(성문 쪽)은 입구 바닥
+		for (int dx = -K + 1; dx <= K - 1; dx++)
+			for (int dz = -K + 1; dz <= K - 1; dz++) {
+				int idx = stepIndex(dx, dz);
+				if (idx <= 0) continue;
+				int k = idx - 1;
+				double ang = Math.atan2(dz, dx);
+				double tx = -Math.sin(ang), tz = Math.cos(ang);
+				Direction dir = Math.abs(tx) > Math.abs(tz) ? (tx > 0 ? Direction.EAST : Direction.WEST) : (tz > 0 ? Direction.SOUTH : Direction.NORTH);
+				l.set(dx, k, dz, l.stair(Blocks.STONE_BRICK_STAIRS, dir));
 			}
-		}
-		// ring: 16칸, 0번이 입구 칸. 성문 방향(f)으로 x 를 뒤집는다.
-		// 1..15번 칸에 계단 (k = 0..14), 계단 아래는 벽돌로 채움
-		for (int i = 1; i < ring.size(); i++) {
-			int k = i - 1;
-			int[] p = ring.get(i);
-			int[] next = ring.get((i + 1) % ring.size());
-			int x = o.getX() + p[0] * f, z = o.getZ() + p[1];
-			for (int dy = 0; dy < k; dy++) set(world, m.set(x, o.getY() + dy, z), wall);
-			int ddx = (next[0] - p[0]) * f, ddz = next[1] - p[1];
-			net.minecraft.util.math.Direction dir = net.minecraft.util.math.Direction.fromVector(ddx, 0, ddz);
-			if (dir == null || i == ring.size() - 1) dir = net.minecraft.util.math.Direction.fromVector(Integer.signum(ddx), 0, Integer.signum(ddz));
-			if (dir == null) dir = net.minecraft.util.math.Direction.NORTH;
-			set(world, m.set(x, o.getY() + k, z), Blocks.STONE_BRICK_STAIRS.getDefaultState()
-					.with(net.minecraft.block.StairsBlock.FACING, dir));
-		}
-
-		// 지붕 (마지막 계단 두 칸 위는 구멍)
-		java.util.Set<Long> holes = new java.util.HashSet<>();
-		for (int i = ring.size() - 2; i < ring.size(); i++) {
-			int[] p = ring.get(i);
-			holes.add(BlockPos.asLong(o.getX() + p[0] * f, 0, o.getZ() + p[1]));
-		}
-		for (int dx = -K; dx <= K; dx++) {
+		// 지붕 (마지막 계단 세 칸 위는 구멍) + 성가퀴
+		for (int dx = -K; dx <= K; dx++)
 			for (int dz = -K; dz <= K; dz++) {
-				int x = o.getX() + dx, z = o.getZ() + dz;
-				if (!holes.contains(BlockPos.asLong(x, 0, z))) set(world, m.set(x, o.getY() + R, z), trim);
 				boolean edge = Math.abs(dx) == K || Math.abs(dz) == K;
-				if (edge && ((dx + dz) & 1) == 0) set(world, m.set(x, o.getY() + R + 1, z), wall);
+				int idx = edge ? -1 : stepIndex(dx, dz);
+				if (idx < N - 3) l.set(dx, R, dz, trim);
+				if (edge && ((dx + dz) & 1) == 0) l.set(dx, R + 1, dz, wall);
 			}
-		}
-
-		// 입구 (성문 쪽 벽, 2칸 높이)
-		for (int dy = 0; dy < 2; dy++) set(world, m.set(o.getX() + K * f, o.getY() + dy, o.getZ()), air);
-
+		// 1층 통로: 앞(성문 쪽)과 뒤에 3칸 폭, 3칸 높이 입구
+		for (int s = -1; s <= 1; s += 2)
+			l.fill(s * K, 0, -1, s * K, 2, 1, air);
+		// 창문 (화살 구멍)
+		for (int y : new int[]{6, 12, 17})
+			for (int o : new int[]{-3, 3}) {
+				l.set(K, y, o, air);
+				l.set(-K, y, o, air);
+				l.set(o, y, K, air);
+				l.set(o, y, -K, air);
+			}
 		// 코어 3x3x3 (지붕 위)
-		BlockPos core = c.corePos();
-		for (int dx = -1; dx <= 1; dx++)
-			for (int dz = -1; dz <= 1; dz++)
-				for (int dy = 0; dy <= 2; dy++)
-					set(world, m.set(core.getX() + dx, core.getY() + dy, core.getZ() + dz), CwBlocks.CASTLE_CORE.getDefaultState());
+		l.fill(-1, R + 1, -1, 1, R + 3, 1, CwBlocks.CASTLE_CORE);
+	}
+
+	/** 나선 계단 칸 번호 (기둥/벽이면 -1). 성문 쪽(+x)이 0번, +z 쪽으로 돌며 증가 */
+	public static int stepIndex(int dx, int dz) {
+		int r = Math.max(Math.abs(dx), Math.abs(dz));
+		if (r < 2 || r > CastleData.KEEP_HALF - 1) return -1;
+		double ang = Math.atan2(dz, dx);
+		if (ang < 0) ang += Math.PI * 2;
+		int n = CastleData.KEEP_STEPS;
+		return (int) Math.floor(ang / (Math.PI * 2) * n + 0.5) % n;
+	}
+
+	/** 성 안마당 구조물: 길, 가로등, 병영, 대장간, 마구간, 우물, 횃불 */
+	private static void buildYard(L l, CastleData c, BlockState wool) {
+		int H = CastleData.HALF;
+		Block bed = c.team == CwTeam.RED ? Blocks.RED_BED : Blocks.BLUE_BED;
+
+		// 성문 → 중앙 타워 길 + 가로등
+		l.fill(CastleData.KEEP_HALF + 1, -1, -1, H - 1, -1, 1, Blocks.STONE_BRICKS);
+		l.fill(-H + 1, -1, -1, -CastleData.KEEP_HALF - 1, -1, 1, Blocks.STONE_BRICKS);
+		for (int x : new int[]{8, 13, 18, -9, -15}) {
+			for (int z : new int[]{-3, 3}) {
+				l.set(x, 0, z, Blocks.OAK_FENCE);
+				l.set(x, 1, z, Blocks.OAK_FENCE);
+				l.set(x, 2, z, Blocks.LANTERN);
+			}
+		}
+
+		// ---- 병영 (앞 왼쪽) x 8..16, z -16..-10
+		l.fill(8, -1, -16, 16, -1, -10, Blocks.OAK_PLANKS);
+		l.fill(8, 0, -16, 16, 3, -10, Blocks.OAK_PLANKS);
+		l.fill(9, 0, -15, 15, 3, -11, Blocks.AIR);
+		for (int x : new int[]{8, 16}) for (int z : new int[]{-16, -10}) l.fill(x, 0, z, x, 3, z, Blocks.OAK_LOG);
+		l.set(12, 0, -10, Blocks.AIR);
+		l.set(12, 1, -10, Blocks.AIR);
+		for (int x : new int[]{10, 14}) {
+			l.set(x, 1, -16, Blocks.GLASS_PANE);
+			l.set(x, 1, -10, Blocks.GLASS_PANE);
+		}
+		l.set(8, 1, -13, Blocks.GLASS_PANE);
+		l.set(16, 1, -13, Blocks.GLASS_PANE);
+		// 지붕 (박공)
+		for (int i = 0; i <= 3; i++) {
+			l.fill(7, 4 + i, -17 + i, 17, 4 + i, -17 + i, l.stair(Blocks.SPRUCE_STAIRS, Direction.SOUTH));
+			l.fill(7, 4 + i, -9 - i, 17, 4 + i, -9 - i, l.stair(Blocks.SPRUCE_STAIRS, Direction.NORTH));
+			if (i > 0) {
+				l.fill(8, 4 + i - 1, -16 + i, 8, 4 + i - 1, -10 - i, Blocks.OAK_PLANKS);
+				l.fill(16, 4 + i - 1, -16 + i, 16, 4 + i - 1, -10 - i, Blocks.OAK_PLANKS);
+			}
+		}
+		l.fill(7, 7, -13, 17, 7, -13, Blocks.SPRUCE_SLAB);
+		l.fill(8, 6, -13, 8, 6, -13, Blocks.OAK_PLANKS);
+		l.fill(16, 6, -13, 16, 6, -13, Blocks.OAK_PLANKS);
+		// 침대 3개 + 상자
+		for (int x : new int[]{10, 12, 14}) {
+			BlockState foot = bed.getDefaultState().with(HorizontalFacingBlock.FACING, Direction.NORTH).with(BedBlock.PART, BedPart.FOOT);
+			BlockState head = bed.getDefaultState().with(HorizontalFacingBlock.FACING, Direction.NORTH).with(BedBlock.PART, BedPart.HEAD);
+			l.set(x, 0, -14, foot);
+			l.set(x, 0, -15, head);
+		}
+		l.set(9, 0, -11, Blocks.BARREL);
+		l.set(15, 0, -11, Blocks.CRAFTING_TABLE);
+		l.set(9, 2, -15, l.facing(Blocks.WALL_TORCH, Direction.SOUTH));
+		l.set(15, 2, -15, l.facing(Blocks.WALL_TORCH, Direction.SOUTH));
+
+		// ---- 대장간 (앞 오른쪽) x 8..15, z 10..15
+		l.fill(8, -1, 10, 15, -1, 15, Blocks.COBBLESTONE);
+		for (int x : new int[]{8, 15}) for (int z : new int[]{10, 15}) l.fill(x, 0, z, x, 3, z, Blocks.SPRUCE_LOG);
+		l.fill(7, 4, 9, 16, 4, 16, Blocks.DARK_OAK_SLAB);
+		l.fill(9, 0, 15, 14, 2, 15, Blocks.COBBLESTONE);
+		l.set(10, 0, 14, l.facing(Blocks.FURNACE, Direction.NORTH));
+		l.set(11, 0, 14, l.facing(Blocks.BLAST_FURNACE, Direction.NORTH));
+		l.set(12, 0, 14, Blocks.SMITHING_TABLE);
+		l.set(13, 0, 14, Blocks.LAVA_CAULDRON);
+		l.set(11, 0, 12, l.facing(Blocks.ANVIL, Direction.EAST));
+		l.set(9, 0, 11, Blocks.GRINDSTONE.getDefaultState());
+		l.set(14, 0, 11, Blocks.WATER_CAULDRON.getDefaultState().with(Properties.LEVEL_3, 3));
+		l.set(9, 0, 14, Blocks.BARREL);
+		l.set(14, 0, 14, Blocks.BARREL);
+		l.set(11, 3, 12, Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, true));
+
+		// ---- 마구간 (뒤 왼쪽) x -16..-9, z -16..-9
+		for (int x = -16; x <= -9; x++) {
+			l.set(x, 0, -16, Blocks.OAK_FENCE);
+			if (x != -12 && x != -13) l.set(x, 0, -9, Blocks.OAK_FENCE);
+		}
+		for (int z = -16; z <= -9; z++) {
+			l.set(-16, 0, z, Blocks.OAK_FENCE);
+			l.set(-9, 0, z, Blocks.OAK_FENCE);
+		}
+		l.set(-12, 0, -9, l.facing(Blocks.OAK_FENCE_GATE, Direction.SOUTH));
+		l.set(-13, 0, -9, l.facing(Blocks.OAK_FENCE_GATE, Direction.SOUTH));
+		l.fill(-15, -1, -15, -10, -1, -10, Blocks.COARSE_DIRT);
+		l.fill(-15, 0, -15, -14, 0, -14, Blocks.HAY_BLOCK);
+		l.set(-15, 1, -15, Blocks.HAY_BLOCK);
+		l.set(-11, 0, -15, Blocks.HAY_BLOCK);
+		l.set(-15, 0, -11, Blocks.WATER_CAULDRON.getDefaultState().with(Properties.LEVEL_3, 3));
+		l.set(-14, 0, -11, Blocks.WATER_CAULDRON.getDefaultState().with(Properties.LEVEL_3, 3));
+
+		// ---- 우물 (뒤 오른쪽) 중심 (-13, 13)
+		int wx = -13, wz = 13;
+		l.fill(wx - 1, -1, wz - 1, wx + 1, 0, wz + 1, Blocks.COBBLESTONE);
+		l.set(wx, -1, wz, Blocks.WATER);
+		l.set(wx, 0, wz, Blocks.WATER);
+		for (int sx = -1; sx <= 1; sx += 2)
+			for (int sz = -1; sz <= 1; sz += 2) l.fill(wx + sx, 1, wz + sz, wx + sx, 2, wz + sz, Blocks.OAK_FENCE);
+		l.fill(wx - 1, 3, wz - 1, wx + 1, 3, wz + 1, Blocks.OAK_SLAB);
+		l.set(wx, 2, wz, Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, true));
+		// 우물 옆 나무 상자들
+		l.set(wx + 3, 0, wz + 3, Blocks.BARREL);
+		l.set(wx + 4, 0, wz + 3, Blocks.BARREL);
+		l.set(wx + 3, 1, wz + 3, Blocks.BARREL);
+		l.set(wx + 3, 0, wz + 4, Blocks.HAY_BLOCK);
+
+		// ---- 성벽 안쪽 횃불 + 깃발(양털 현수막)
+		for (int i = -16; i <= 16; i += 4) {
+			if (Math.abs(i) > 3) l.set(H - 1, 4, i, l.facing(Blocks.WALL_TORCH, Direction.WEST));
+			l.set(-H + 1, 4, i, l.facing(Blocks.WALL_TORCH, Direction.EAST));
+			l.set(i, 4, H - 1, l.facing(Blocks.WALL_TORCH, Direction.NORTH));
+			l.set(i, 4, -H + 1, l.facing(Blocks.WALL_TORCH, Direction.SOUTH));
+		}
+		for (int i : new int[]{-10, 10}) {
+			l.fill(i, 3, H - 1, i, 6, H - 1, wool);
+			l.fill(i, 3, -H + 1, i, 6, -H + 1, wool);
+		}
 	}
 }

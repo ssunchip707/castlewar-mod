@@ -50,9 +50,10 @@ public class CastleData {
 		return new Vec3d(center.getX() + facing * (HALF + 2) + 0.5, center.getY(), center.getZ() + 0.5);
 	}
 
-	/** 중앙 타워: 반경 3 (7x7), 나선 계단 15칸, 지붕 높이 */
-	public static final int KEEP_HALF = 3;
-	public static final int KEEP_ROOF = 15;
+	/** 중앙 타워: 반경 5 (11x11), 나선 계단 19칸, 지붕 높이 */
+	public static final int KEEP_HALF = 5;
+	public static final int KEEP_STEPS = 20;
+	public static final int KEEP_ROOF = KEEP_STEPS - 1;
 
 	/** 코어 3x3x3 의 아래 중앙 (중앙 타워 꼭대기) */
 	public BlockPos corePos() {
@@ -69,7 +70,7 @@ public class CastleData {
 	}
 
 	public BlockPos spawnPoint() {
-		return center.add(-facing * 6, 0, 0);
+		return center.add(-facing * (KEEP_HALF + 4), 0, 0);
 	}
 
 	/** 포탑 스켈레톤이 서는 위치 (index 0..3) */
