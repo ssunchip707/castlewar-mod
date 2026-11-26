@@ -2,6 +2,8 @@ name: build
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,9 +16,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build
         run: chmod +x gradlew && ./gradlew build --no-daemon
+      - name: Remove sources jar
+        run: rm -f build/libs/*-sources.jar
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
           name: castlewar-mod
           path: build/libs/castlewar-*.jar
           if-no-files-found: error
+      - name: Publish latest release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: 성 전쟁 모드 (최신 빌드)
+          body: "Fabric 1.21.1 / 커밋 ${{ github.sha }}\n\n`castlewar-x.x.x.jar` 를 받아서 mods 폴더에 넣으세요. (Fabric API 필요)"
+          prerelease: false
+          make_latest: true
+          files: build/libs/castlewar-*.jar

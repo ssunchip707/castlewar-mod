@@ -4,7 +4,7 @@
 
 ## 설치
 1. Fabric Loader 1.21.1 + Fabric API 설치
-2. [Actions](../../actions) 탭 → 최신 build → `castlewar-mod` 아티팩트에서 jar 다운로드 (`-sources` 아닌 것)
+2. [Releases → latest](../../releases/tag/latest) 에서 `castlewar-x.x.x.jar` 다운로드
 3. `mods` 폴더에 넣기 (서버/클라이언트 둘 다 필요)
 
 ## 빠른 시작
