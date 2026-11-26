@@ -1,0 +1,14 @@
+{
+  "block.castlewar.ore_stone": "특수 돌",
+  "block.castlewar.depleted_ore": "캐낸 돌",
+  "block.castlewar.castle_gate": "성문",
+  "block.castlewar.castle_core": "코어",
+  "item.castlewar.shop_egg": "상점 스폰알",
+  "item.castlewar.turret_shop_egg": "포탑 상점 스폰알",
+  "item.castlewar.zombie_egg": "좀비 스폰알",
+  "item.castlewar.skeleton_egg": "스켈레톤 스폰알",
+  "item.castlewar.creeper_egg": "크리퍼 스폰알",
+  "item.castlewar.wither_skeleton_egg": "위더 스켈레톤 스폰알",
+  "item.castlewar.ghast_egg": "가스트 스폰알",
+  "item.castlewar.spear_zombie_egg": "창 기병 스폰알"
+}

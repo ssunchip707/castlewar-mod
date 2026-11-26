@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "castlewar:block/depleted_ore"
+    }
+  }
+}

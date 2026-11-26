@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "castlewar",
+  "version": "${version}",
+  "name": "Castle War (성 전쟁)",
+  "description": "2인용 클래시로얄형 성 전쟁 미니게임 모드",
+  "authors": ["ssunchip707"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.castlewar.CastleWar"],
+    "client": ["com.castlewar.client.CastleWarClient"]
+  },
+  "accessWidener": "castlewar.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
