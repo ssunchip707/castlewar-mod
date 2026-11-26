@@ -138,6 +138,42 @@ public class CastleBuilder {
 		}
 	}
 
+	/** 위치마다 고정된 0..99 난수 (성 로컬 좌표 기준, 다시 지어도 같은 무늬) */
+	public static int hash(int x, int y, int z) {
+		long h = x * 92821L + y * 68917L + z * 31337L;
+		h = (h * h + h * 7L) % 1000003L;
+		if (h < 0) h += 1000003L;
+		return (int) (h % 100);
+	}
+
+	/** 성벽 질감: 아래 2줄은 조약돌 받침, 위는 금 간/이끼 낀 석재 벽돌 섞기 */
+	public static BlockState wallAt(int x, int y, int z) {
+		int r = hash(x, y, z);
+		if (y <= 1) {
+			if (r < 50) return Blocks.COBBLESTONE.getDefaultState();
+			if (r < 70) return Blocks.ANDESITE.getDefaultState();
+			if (r < 85) return Blocks.MOSSY_COBBLESTONE.getDefaultState();
+			return Blocks.STONE_BRICKS.getDefaultState();
+		}
+		if (r < 58) return Blocks.STONE_BRICKS.getDefaultState();
+		if (r < 74) return Blocks.CRACKED_STONE_BRICKS.getDefaultState();
+		if (r < 88) return Blocks.MOSSY_STONE_BRICKS.getDefaultState();
+		if (r < 95) return Blocks.STONE.getDefaultState();
+		return Blocks.ANDESITE.getDefaultState();
+	}
+
+	/** 바닥 질감: 안산암/조약돌/자갈/석재 벽돌 섞기 */
+	public static BlockState floorAt(int x, int y, int z) {
+		int r = hash(x, y, z);
+		if (r < 35) return Blocks.POLISHED_ANDESITE.getDefaultState();
+		if (r < 55) return Blocks.ANDESITE.getDefaultState();
+		if (r < 70) return Blocks.COBBLESTONE.getDefaultState();
+		if (r < 80) return Blocks.STONE_BRICKS.getDefaultState();
+		if (r < 88) return Blocks.GRAVEL.getDefaultState();
+		if (r < 95) return Blocks.STONE.getDefaultState();
+		return Blocks.MOSSY_COBBLESTONE.getDefaultState();
+	}
+
 	public static void buildCastle(ServerWorld world, CastleData c) {
 		L l = new L(world, c);
 		int H = CastleData.HALF;
@@ -147,14 +183,15 @@ public class CastleBuilder {
 		BlockState wool = (c.team == CwTeam.RED ? Blocks.RED_WOOL : Blocks.BLUE_WOOL).getDefaultState();
 
 		// 바닥
-		l.fill(-H, -1, -H, H, -1, H, floor);
+		for (int x = -H; x <= H; x++)
+			for (int z = -H; z <= H; z++) l.set(x, -1, z, floorAt(x, -1, z));
 
 		// 성벽 + 성가퀴
 		for (int dx = -H; dx <= H; dx++) {
 			for (int dz = -H; dz <= H; dz++) {
 				if (Math.abs(dx) != H && Math.abs(dz) != H) continue;
-				for (int dy = 0; dy < CastleData.WALL_HEIGHT; dy++) l.set(dx, dy, dz, dy == CastleData.WALL_HEIGHT - 1 ? trim : wall);
-				if (((dx + dz) & 1) == 0) l.set(dx, CastleData.WALL_HEIGHT, dz, wall);
+				for (int dy = 0; dy < CastleData.WALL_HEIGHT; dy++) l.set(dx, dy, dz, dy == CastleData.WALL_HEIGHT - 1 ? trim : wallAt(dx, dy, dz));
+				if (((dx + dz) & 1) == 0) l.set(dx, CastleData.WALL_HEIGHT, dz, wallAt(dx, CastleData.WALL_HEIGHT, dz));
 			}
 		}
 
@@ -166,9 +203,9 @@ public class CastleBuilder {
 				for (int dx = -T; dx <= T; dx++) {
 					for (int dz = -T; dz <= T; dz++) {
 						for (int dy = 0; dy < CastleData.TOWER_HEIGHT; dy++)
-							l.set(tx + dx, dy, tz + dz, dy == CastleData.TOWER_HEIGHT - 1 ? trim : wall);
+							l.set(tx + dx, dy, tz + dz, dy == CastleData.TOWER_HEIGHT - 1 ? trim : wallAt(tx + dx, dy, tz + dz));
 						boolean edge = Math.abs(dx) == T || Math.abs(dz) == T;
-						if (edge && ((dx + dz) & 1) == 0) l.set(tx + dx, CastleData.TOWER_HEIGHT, tz + dz, wall);
+						if (edge && ((dx + dz) & 1) == 0) l.set(tx + dx, CastleData.TOWER_HEIGHT, tz + dz, wallAt(tx + dx, CastleData.TOWER_HEIGHT, tz + dz));
 					}
 				}
 				// 깃발: 울타리 기둥 + 양털
@@ -206,7 +243,7 @@ public class CastleBuilder {
 		for (int dx = -K; dx <= K; dx++)
 			for (int dz = -K; dz <= K; dz++) {
 				boolean edge = Math.abs(dx) == K || Math.abs(dz) == K;
-				for (int dy = 0; dy < R; dy++) l.set(dx, dy, dz, edge ? (dy == R - 1 ? trim : wall) : air);
+				for (int dy = 0; dy < R; dy++) l.set(dx, dy, dz, edge ? (dy == R - 1 ? trim : wallAt(dx, dy, dz)) : air);
 			}
 		// 가운데 3x3 기둥 (바다 랜턴 조명)
 		for (int dx = -1; dx <= 1; dx++)
@@ -232,7 +269,7 @@ public class CastleBuilder {
 				boolean edge = Math.abs(dx) == K || Math.abs(dz) == K;
 				int idx = edge ? -1 : stepIndex(dx, dz);
 				if (idx < N - 3) l.set(dx, R, dz, trim);
-				if (edge && ((dx + dz) & 1) == 0) l.set(dx, R + 1, dz, wall);
+				if (edge && ((dx + dz) & 1) == 0) l.set(dx, R + 1, dz, wallAt(dx, R + 1, dz));
 			}
 		// 1층 통로: 앞(성문 쪽)과 뒤에 3칸 폭, 3칸 높이 입구
 		for (int s = -1; s <= 1; s += 2)
