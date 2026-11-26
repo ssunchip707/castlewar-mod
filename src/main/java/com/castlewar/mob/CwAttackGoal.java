@@ -110,8 +110,8 @@ public class CwAttackGoal extends Goal {
 				moveTo = targetEntity.getPos();
 				dist = mob.distanceTo(targetEntity) - targetEntity.getWidth() / 2.0;
 			} else {
-				aim = castle.coreVec();
-				moveTo = castle.coreVec().add(-castle.facing * 4, 0, 0);
+				aim = castle.idlePoint();
+				moveTo = castle.idlePoint();
 				dist = Double.MAX_VALUE;
 			}
 		}
@@ -184,7 +184,7 @@ public class CwAttackGoal extends Goal {
 			if (gateAlive) moveTo = castle.gateFront();
 			else {
 				ServerPlayerEntity p = nearestEnemyPlayer(world, gs, 80);
-				moveTo = p != null ? p.getPos() : castle.coreVec().add(-castle.facing * 4, 0, 0);
+				moveTo = p != null ? p.getPos() : castle.idlePoint();
 			}
 			mob.getNavigation().startMovingTo(moveTo.x, moveTo.y, moveTo.z, 1.1);
 		}

@@ -32,7 +32,7 @@ public class CastleBuilder {
 			for (int z = minZ; z <= maxZ; z++) {
 				set(world, m.set(x, y - 2, z), dirt);
 				set(world, m.set(x, y - 1, z), grass);
-				for (int yy = y; yy <= y + CastleData.TOWER_HEIGHT + 6; yy++) {
+				for (int yy = y; yy <= y + CastleData.KEEP_ROOF + 10; yy++) {
 					m.set(x, yy, z);
 					if (!world.getBlockState(m).isAir()) world.setBlockState(m, air, FLAGS);
 				}
@@ -111,22 +111,92 @@ public class CastleBuilder {
 		// 성문
 		for (BlockPos p : BlockPos.iterate(c.gateMin(), c.gateMax())) set(world, p, CwBlocks.CASTLE_GATE.getDefaultState());
 
-		// 코어 (3x3x3)
+		buildKeep(world, c, wall, trim);
+	}
+
+	/**
+	 * 중앙 타워: 7x7, 안쪽 5x5 둘레를 따라 올라가는 나선 계단 (15칸),
+	 * 가운데는 3x3 기둥, 지붕 위에 코어 3x3x3.
+	 * 입구는 성문 쪽 벽.
+	 */
+	private static void buildKeep(ServerWorld world, CastleData c, BlockState wall, BlockState trim) {
+		BlockPos o = c.center;
+		int K = CastleData.KEEP_HALF;
+		int R = CastleData.KEEP_ROOF;
+		int f = c.facing;
+		BlockPos.Mutable m = new BlockPos.Mutable();
+		BlockState air = Blocks.AIR.getDefaultState();
+		BlockState light = Blocks.SEA_LANTERN.getDefaultState();
+
+		// 바깥 벽 + 내부 비우기
+		for (int dx = -K; dx <= K; dx++) {
+			for (int dz = -K; dz <= K; dz++) {
+				boolean edge = Math.abs(dx) == K || Math.abs(dz) == K;
+				for (int dy = 0; dy < R; dy++) {
+					set(world, m.set(o.getX() + dx, o.getY() + dy, o.getZ() + dz), edge ? (dy == R - 1 ? trim : wall) : air);
+				}
+			}
+		}
+		// 가운데 3x3 기둥 (조명 포함)
+		for (int dx = -1; dx <= 1; dx++)
+			for (int dz = -1; dz <= 1; dz++)
+				for (int dy = 0; dy < R; dy++) {
+					boolean lamp = (dx == 0 || dz == 0) && !(dx == 0 && dz == 0) && dy % 5 == 2;
+					set(world, m.set(o.getX() + dx, o.getY() + dy, o.getZ() + dz), lamp ? light : wall);
+				}
+
+		// 안쪽 5x5 둘레 칸 순서 (입구 칸부터 한 바퀴)
+		java.util.List<int[]> ring = new java.util.ArrayList<>();
+		int[][] corners = {{2, 0}, {2, 2}, {-2, 2}, {-2, -2}, {2, -2}, {2, 0}};
+		int[] cur = {2, 0};
+		ring.add(new int[]{2, 0});
+		for (int ci = 1; ci < corners.length; ci++) {
+			int[] t = corners[ci];
+			while (cur[0] != t[0] || cur[1] != t[1]) {
+				cur = new int[]{cur[0] + Integer.signum(t[0] - cur[0]), cur[1] + Integer.signum(t[1] - cur[1])};
+				if (cur[0] == 2 && cur[1] == 0) break;
+				ring.add(cur);
+			}
+		}
+		// ring: 16칸, 0번이 입구 칸. 성문 방향(f)으로 x 를 뒤집는다.
+		// 1..15번 칸에 계단 (k = 0..14), 계단 아래는 벽돌로 채움
+		for (int i = 1; i < ring.size(); i++) {
+			int k = i - 1;
+			int[] p = ring.get(i);
+			int[] next = ring.get((i + 1) % ring.size());
+			int x = o.getX() + p[0] * f, z = o.getZ() + p[1];
+			for (int dy = 0; dy < k; dy++) set(world, m.set(x, o.getY() + dy, z), wall);
+			int ddx = (next[0] - p[0]) * f, ddz = next[1] - p[1];
+			net.minecraft.util.math.Direction dir = net.minecraft.util.math.Direction.fromVector(ddx, 0, ddz);
+			if (dir == null || i == ring.size() - 1) dir = net.minecraft.util.math.Direction.fromVector(Integer.signum(ddx), 0, Integer.signum(ddz));
+			if (dir == null) dir = net.minecraft.util.math.Direction.NORTH;
+			set(world, m.set(x, o.getY() + k, z), Blocks.STONE_BRICK_STAIRS.getDefaultState()
+					.with(net.minecraft.block.StairsBlock.FACING, dir));
+		}
+
+		// 지붕 (마지막 계단 두 칸 위는 구멍)
+		java.util.Set<Long> holes = new java.util.HashSet<>();
+		for (int i = ring.size() - 2; i < ring.size(); i++) {
+			int[] p = ring.get(i);
+			holes.add(BlockPos.asLong(o.getX() + p[0] * f, 0, o.getZ() + p[1]));
+		}
+		for (int dx = -K; dx <= K; dx++) {
+			for (int dz = -K; dz <= K; dz++) {
+				int x = o.getX() + dx, z = o.getZ() + dz;
+				if (!holes.contains(BlockPos.asLong(x, 0, z))) set(world, m.set(x, o.getY() + R, z), trim);
+				boolean edge = Math.abs(dx) == K || Math.abs(dz) == K;
+				if (edge && ((dx + dz) & 1) == 0) set(world, m.set(x, o.getY() + R + 1, z), wall);
+			}
+		}
+
+		// 입구 (성문 쪽 벽, 2칸 높이)
+		for (int dy = 0; dy < 2; dy++) set(world, m.set(o.getX() + K * f, o.getY() + dy, o.getZ()), air);
+
+		// 코어 3x3x3 (지붕 위)
+		BlockPos core = c.corePos();
 		for (int dx = -1; dx <= 1; dx++)
 			for (int dz = -1; dz <= 1; dz++)
 				for (int dy = 0; dy <= 2; dy++)
-					set(world, m.set(o.getX() + dx, o.getY() + dy, o.getZ() + dz), CwBlocks.CASTLE_CORE.getDefaultState());
-		// 코어 주변 장식
-		for (int dx = -2; dx <= 2; dx++)
-			for (int dz = -2; dz <= 2; dz++)
-				if (Math.abs(dx) == 2 || Math.abs(dz) == 2) set(world, m.set(o.getX() + dx, o.getY() - 1, o.getZ() + dz), trim);
-
-		// 특수 돌 (성 뒤쪽 양옆에 3x3 두 덩어리)
-		int back = -c.facing * 12;
-		for (int side : new int[]{-11, 11}) {
-			for (int dx = -1; dx <= 1; dx++)
-				for (int dz = -1; dz <= 1; dz++)
-					set(world, m.set(o.getX() + back + dx, o.getY(), o.getZ() + side + dz), CwBlocks.ORE_STONE.getDefaultState());
-		}
+					set(world, m.set(core.getX() + dx, core.getY() + dy, core.getZ() + dz), CwBlocks.CASTLE_CORE.getDefaultState());
 	}
 }

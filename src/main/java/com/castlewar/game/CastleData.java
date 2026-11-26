@@ -50,12 +50,22 @@ public class CastleData {
 		return new Vec3d(center.getX() + facing * (HALF + 2) + 0.5, center.getY(), center.getZ() + 0.5);
 	}
 
+	/** 중앙 타워: 반경 3 (7x7), 나선 계단 15칸, 지붕 높이 */
+	public static final int KEEP_HALF = 3;
+	public static final int KEEP_ROOF = 15;
+
+	/** 코어 3x3x3 의 아래 중앙 (중앙 타워 꼭대기) */
 	public BlockPos corePos() {
-		return center;
+		return center.up(KEEP_ROOF + 1);
 	}
 
 	public Vec3d coreVec() {
-		return Vec3d.ofBottomCenter(center);
+		return Vec3d.ofBottomCenter(corePos());
+	}
+
+	/** 공격할 플레이어가 없을 때 몬스터가 모이는 곳 (중앙 타워 입구 앞) */
+	public Vec3d idlePoint() {
+		return Vec3d.ofBottomCenter(center.add(facing * (KEEP_HALF + 3), 0, 0));
 	}
 
 	public BlockPos spawnPoint() {
@@ -83,12 +93,13 @@ public class CastleData {
 	}
 
 	public boolean insideOuterProtected(BlockPos pos) {
-		return insideOuter(pos) && pos.getY() >= center.getY() - 1 && pos.getY() <= center.getY() + TOWER_HEIGHT + 3;
+		return insideOuter(pos) && pos.getY() >= center.getY() - 1 && pos.getY() <= center.getY() + KEEP_ROOF + 8;
 	}
 
 	public boolean insideCore(BlockPos pos) {
-		return Math.abs(pos.getX() - center.getX()) <= 1 && Math.abs(pos.getZ() - center.getZ()) <= 1
-				&& pos.getY() >= center.getY() && pos.getY() <= center.getY() + 2;
+		BlockPos c = corePos();
+		return Math.abs(pos.getX() - c.getX()) <= 1 && Math.abs(pos.getZ() - c.getZ()) <= 1
+				&& pos.getY() >= c.getY() && pos.getY() <= c.getY() + 2;
 	}
 
 	public NbtCompound toNbt() {

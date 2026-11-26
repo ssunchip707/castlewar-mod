@@ -350,7 +350,7 @@ public class GameManager {
 			ServerWorld w = overworld();
 			Vec3d v = c.coreVec();
 			w.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, v.x, v.y + 1, v.z, 5, 2, 2, 2, 0);
-			for (BlockPos p : BlockPos.iterate(c.center.add(-1, 0, -1), c.center.add(1, 2, 1))) {
+			for (BlockPos p : BlockPos.iterate(c.corePos().add(-1, 0, -1), c.corePos().add(1, 2, 1))) {
 				w.setBlockState(p, Blocks.AIR.getDefaultState());
 			}
 		}
