@@ -20,16 +20,21 @@ public class CwConfig {
 		public int hp;
 		public int atk;
 		public int price;
+		/** 구매 시 코인과 함께 필요한 다이아몬드 개수 */
+		public int diamonds;
 
 		public MobStats() {}
 
-		public MobStats(int hp, int atk, int price) {
+		public MobStats(int hp, int atk, int price, int diamonds) {
 			this.hp = hp;
 			this.atk = atk;
 			this.price = price;
+			this.diamonds = diamonds;
 		}
 	}
 
+	/** 설정 파일 버전 (옛 설정 자동 업그레이드용) */
+	public int configVersion = 0;
 	public int gateHp = 500;
 	public int coreHp = 200;
 	public int startCoins = 0;
@@ -42,11 +47,19 @@ public class CwConfig {
 	public int sellGold = 8;
 	public int sellDiamond = 15;
 	public Map<MobKind, MobStats> mobs = new EnumMap<>(MobKind.class);
+	/** 플레이어 탭 상품 가격 (없으면 기본값) */
+	public Map<String, Integer> shopPrices = new java.util.HashMap<>();
+
+	public int shopPrice(String id, int def) {
+		if (shopPrices == null) shopPrices = new java.util.HashMap<>();
+		Integer v = shopPrices.get(id);
+		return v != null ? v : def;
+	}
 
 	public MobStats stats(MobKind kind) {
 		MobStats s = mobs.get(kind);
 		if (s == null) {
-			s = new MobStats(kind.defaultHp, kind.defaultAtk, kind.defaultPrice);
+			s = new MobStats(kind.defaultHp, kind.defaultAtk, kind.defaultPrice, kind.defaultDiamonds());
 			mobs.put(kind, s);
 		}
 		return s;
@@ -73,7 +86,12 @@ public class CwConfig {
 		}
 		if (cfg == null) cfg = new CwConfig();
 		if (cfg.mobs == null) cfg.mobs = new EnumMap<>(MobKind.class);
+		if (cfg.shopPrices == null) cfg.shopPrices = new java.util.HashMap<>();
 		for (MobKind k : MobKind.values()) cfg.stats(k);
+		if (cfg.configVersion < 2) {
+			for (MobKind k : MobKind.values()) cfg.stats(k).diamonds = k.defaultDiamonds();
+			cfg.configVersion = 2;
+		}
 		instance = cfg;
 		save();
 	}

@@ -26,6 +26,15 @@ public enum MobKind {
 		this.eggSecondary = s;
 	}
 
+	/** 구매 시 필요한 다이아몬드 기본값 (센 몬스터만) */
+	public int defaultDiamonds() {
+		return switch (this) {
+			case WITHER_SKELETON, SPEAR_ZOMBIE -> 1;
+			case GHAST -> 2;
+			default -> 0;
+		};
+	}
+
 	/** ticks between attacks */
 	public int attackInterval() {
 		return switch (this) {

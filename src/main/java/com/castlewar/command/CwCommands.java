@@ -131,6 +131,12 @@ public class CwCommands {
 				ok(ctx.getSource(), k.korean + " 공격력 = " + CwConfig.get().stats(k).atk);
 				return 1;
 			})));
+			km.then(literal("diamonds").then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
+				CwConfig.get().stats(k).diamonds = IntegerArgumentType.getInteger(ctx, "value");
+				CwConfig.save();
+				ok(ctx.getSource(), k.korean + " 필요 다이아몬드 = " + CwConfig.get().stats(k).diamonds);
+				return 1;
+			})));
 			km.then(literal("price").then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
 				CwConfig.get().stats(k).price = IntegerArgumentType.getInteger(ctx, "value");
 				CwConfig.save();
@@ -140,6 +146,22 @@ public class CwCommands {
 			mob.then(km);
 		}
 		root.then(mob);
+
+		var shop = literal("shopprice");
+		for (com.castlewar.shop.PlayerShop.Entry e : com.castlewar.shop.PlayerShop.ENTRIES) {
+			shop.then(literal(e.id())
+					.executes(ctx -> {
+						ok(ctx.getSource(), e.korean() + " 가격 = " + e.priceText());
+						return 1;
+					})
+					.then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
+						CwConfig.get().shopPrices.put(e.id(), IntegerArgumentType.getInteger(ctx, "value"));
+						CwConfig.save();
+						ok(ctx.getSource(), e.korean() + " 가격 = " + e.priceText());
+						return 1;
+					})));
+		}
+		root.then(shop);
 
 		var sell = literal("sell");
 		sell.then(intSetting("cobblestone", 0, c -> c.sellCobblestone, (c, v) -> c.sellCobblestone = v, "조약돌 판매가"));
@@ -176,7 +198,7 @@ public class CwCommands {
 			s.sendFeedback(() -> Text.literal("판매가: 조약돌 " + c.sellCobblestone + " / 철 " + c.sellIron + " / 금 " + c.sellGold + " / 다이아 " + c.sellDiamond), false);
 			for (MobKind k : MobKind.values()) {
 				CwConfig.MobStats st = c.stats(k);
-				s.sendFeedback(() -> Text.literal(k.korean + " (" + k.id + "): 체력 " + st.hp + " / 공격력 " + st.atk + " / 가격 " + st.price).formatted(Formatting.AQUA), false);
+				s.sendFeedback(() -> Text.literal(k.korean + " (" + k.id + "): 체력 " + st.hp + " / 공격력 " + st.atk + " / 가격 " + st.price + (st.diamonds > 0 ? " + 다이아 " + st.diamonds : "")).formatted(Formatting.AQUA), false);
 			}
 			GameState gs = GameState.get(GameManager.server());
 			for (CwTeam t : CwTeam.values()) {

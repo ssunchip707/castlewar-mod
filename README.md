@@ -27,6 +27,8 @@
 | `/cw give <player> egg <종류> [개수]` | 몬스터 스폰알 |
 | `/cw gatehp <값>` / `/cw corehp <값>` | 성문 / 코어 체력 |
 | `/cw mob <종류> hp\|atk\|price <값>` | 몬스터 체력 / 공격력 / 가격 |
+| `/cw mob <종류> diamonds <값>` | 몬스터 구매 시 필요한 다이아몬드 |
+| `/cw shopprice <상품> <값>` | 플레이어 탭 상품 가격 (예: `iron_sword`, `potion_healing`, `cobble_to_diamond`) |
 | `/cw sell cobblestone\|iron\|gold\|diamond <값>` | 광물 판매가 |
 | `/cw coins <player> set\|add <값>` | 코인 조절 |
 | `/cw orerespawn <초>` | 특수 돌 재생 시간 |

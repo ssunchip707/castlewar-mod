@@ -34,11 +34,13 @@ public class RuleBook {
 				+ "조약돌 " + cfg.sellCobblestone + " / 철 " + cfg.sellIron + "\n"
 				+ "금 " + cfg.sellGold + " / 다이아 " + cfg.sellDiamond + "\n"
 				+ "'전부 팔기' 버튼으로 한 번에!\n\n"
-				+ "§l[구매]§r 몬스터 스폰알 구매");
+				+ "§l[몬스터]§r 스폰알 구매\n"
+				+ "§l[플레이어]§r 철 장비, 방패, 활, 음식\n"
+				+ "물약은 §a에메랄드§r로 구매\n(에메랄드는 코인으로 교환)");
 		StringBuilder prices = new StringBuilder("§5§l👾 몬스터 가격§r\n\n");
 		for (MobKind k : MobKind.values()) {
 			CwConfig.MobStats s = cfg.stats(k);
-			prices.append("§l").append(k.korean).append("§r ").append(s.price).append("코인\n§7 체력").append(s.hp)
+			prices.append("§l").append(k.korean).append("§r ").append(s.price).append("코인").append(s.diamonds > 0 ? "§b+다이아" + s.diamonds + "§r" : "").append("\n§7 체력").append(s.hp)
 					.append(" 공격").append(s.atk).append("§r\n");
 		}
 		pages.add(prices.toString());
