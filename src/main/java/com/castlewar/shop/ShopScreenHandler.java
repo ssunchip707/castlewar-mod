@@ -200,7 +200,7 @@ public class ShopScreenHandler extends GenericContainerScreenHandler {
 			} else {
 				Item pay = e.currency() == PlayerShop.Currency.EMERALD ? Items.EMERALD : Items.COBBLESTONE;
 				if (player.getInventory().count(pay) < price) {
-					why = (pay == Items.EMERALD ? "에메랄드" : "조약돌") + "이 부족해요! (필요: " + price + "개)";
+					why = (pay == Items.EMERALD ? "에메랄드가" : "조약돌이") + " 부족해요! (필요: " + price + "개)";
 					break;
 				}
 				GameManager.removeItems(player, pay, price);
