@@ -8,7 +8,12 @@
   "item.castlewar.zombie_egg": "좀비 스폰알",
   "item.castlewar.skeleton_egg": "스켈레톤 스폰알",
   "item.castlewar.creeper_egg": "크리퍼 스폰알",
-  "item.castlewar.wither_skeleton_egg": "위더 스켈레톤 스폰알",
+  "item.castlewar.heavy_zombie_egg": "헤비 좀비 스폰알",
   "item.castlewar.ghast_egg": "가스트 스폰알",
-  "item.castlewar.spear_zombie_egg": "창 기병 스폰알"
+  "item.castlewar.wither_skeleton_egg": "위더 스켈레톤 스폰알",
+  "item.castlewar.warden_egg": "워든 스폰알",
+  "item.castlewar.golem_egg": "골렘 스폰알",
+  "item.castlewar.snow_golem_egg": "눈사람 스폰알",
+  "item.castlewar.guard_golem_egg": "수비 철골렘 스폰알",
+  "entity.castlewar.fireball": "가스트 화염구"
 }

@@ -29,17 +29,17 @@ public class PlayerShop {
 
 	public static final List<Entry> ENTRIES = List.of(
 			// 방어구
-			new Entry("iron_helmet", "철 투구", 10, Currency.COIN, 15, () -> new ItemStack(Items.IRON_HELMET)),
-			new Entry("iron_chestplate", "철 흉갑", 11, Currency.COIN, 25, () -> new ItemStack(Items.IRON_CHESTPLATE)),
-			new Entry("iron_leggings", "철 레깅스", 12, Currency.COIN, 20, () -> new ItemStack(Items.IRON_LEGGINGS)),
-			new Entry("iron_boots", "철 부츠", 13, Currency.COIN, 12, () -> new ItemStack(Items.IRON_BOOTS)),
+			new Entry("iron_helmet", "철 투구", 10, Currency.COIN, 20, () -> new ItemStack(Items.IRON_HELMET)),
+			new Entry("iron_chestplate", "철 흉갑", 11, Currency.COIN, 30, () -> new ItemStack(Items.IRON_CHESTPLATE)),
+			new Entry("iron_leggings", "철 레깅스", 12, Currency.COIN, 25, () -> new ItemStack(Items.IRON_LEGGINGS)),
+			new Entry("iron_boots", "철 부츠", 13, Currency.COIN, 15, () -> new ItemStack(Items.IRON_BOOTS)),
 			new Entry("shield", "방패", 14, Currency.COIN, 15, () -> new ItemStack(Items.SHIELD)),
 			// 무기 / 도구
-			new Entry("iron_sword", "철 검", 19, Currency.COIN, 20, () -> new ItemStack(Items.IRON_SWORD)),
+			new Entry("iron_sword", "철 검", 19, Currency.COIN, 15, () -> new ItemStack(Items.IRON_SWORD)),
 			new Entry("iron_axe", "철 도끼", 20, Currency.COIN, 20, () -> new ItemStack(Items.IRON_AXE)),
 			new Entry("bow", "활", 21, Currency.COIN, 20, () -> new ItemStack(Items.BOW)),
 			new Entry("arrow", "화살 16개", 22, Currency.COIN, 8, () -> new ItemStack(Items.ARROW, 16)),
-			new Entry("iron_pickaxe", "철 곡괭이", 23, Currency.COIN, 10, () -> new ItemStack(Items.IRON_PICKAXE)),
+			new Entry("stone_pickaxe", "돌 곡괭이", 23, Currency.COIN, 15, () -> new ItemStack(Items.STONE_PICKAXE)),
 			new Entry("golden_apple", "황금 사과", 24, Currency.COIN, 30, () -> new ItemStack(Items.GOLDEN_APPLE)),
 			new Entry("cooked_beef", "스테이크 8개", 25, Currency.COIN, 5, () -> new ItemStack(Items.COOKED_BEEF, 8)),
 			// 물약 (에메랄드)
@@ -57,9 +57,7 @@ public class PlayerShop {
 					() -> PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.POISON)),
 			new Entry("potion_slowness", "구속 물약 (투척)", 34, Currency.EMERALD, 2,
 					() -> PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.SLOWNESS)),
-			// 에메랄드 교환
-			new Entry("emerald", "에메랄드 1개", 38, Currency.COIN, 20, () -> new ItemStack(Items.EMERALD)),
-			new Entry("cobble_to_diamond", "조약돌 → 다이아몬드 1개", 40, Currency.COBBLESTONE, 32, () -> new ItemStack(Items.DIAMOND)),
-			new Entry("cobble_to_emerald", "조약돌 → 에메랄드 1개", 41, Currency.COBBLESTONE, 32, () -> new ItemStack(Items.EMERALD))
+			// 에메랄드 교환 (코인 → 에메랄드만)
+			new Entry("emerald", "에메랄드 1개", 40, Currency.COIN, 150, () -> new ItemStack(Items.EMERALD))
 	);
 }

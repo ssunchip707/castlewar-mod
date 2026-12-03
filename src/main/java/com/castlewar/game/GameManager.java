@@ -155,6 +155,7 @@ public class GameManager {
 	public static void handleSummon(ServerPlayerEntity player, int kindIndex, BlockPos ground) {
 		if (kindIndex < 0 || kindIndex >= MobKind.values().length) return;
 		MobKind kind = MobKind.values()[kindIndex];
+		if (kind.defender()) return;
 		GameState gs = GameState.get(server);
 		CwTeam team = gs.teamOf(player.getUuid());
 		if (team == null) return;
@@ -188,6 +189,33 @@ public class GameManager {
 			world.playSound(null, ground.up(), SoundEvents.ENTITY_EVOKER_CAST_SPELL, SoundCategory.PLAYERS, 1.0f, 1.0f);
 			player.sendMessage(Text.literal(kind.korean + " 소환!").formatted(team.formatting), true);
 		}
+	}
+
+	/** 수비 철골렘: 내 성 안에 소환 */
+	public static void spawnGuard(ServerPlayerEntity player, ItemStack egg, MobKind kind, BlockPos ground) {
+		GameState gs = GameState.get(server);
+		CwTeam team = gs.teamOf(player.getUuid());
+		if (team == null) {
+			player.sendMessage(Text.literal("팀이 없어요!").formatted(Formatting.RED), true);
+			return;
+		}
+		CastleData home = gs.castle(team);
+		if (home == null || !home.insideOuterProtected(ground.up())) {
+			player.sendMessage(Text.literal("내 성 안에서만 소환할 수 있어요!").formatted(Formatting.RED), true);
+			return;
+		}
+		ServerWorld world = player.getServerWorld();
+		if (!world.getBlockState(ground.up()).getCollisionShape(world, ground.up()).isEmpty()
+				|| !world.getBlockState(ground.up(2)).getCollisionShape(world, ground.up(2)).isEmpty()) {
+			player.sendMessage(Text.literal("소환할 공간이 없어요!").formatted(Formatting.RED), true);
+			return;
+		}
+		MobEntity mob = MobSetup.spawn(world, kind, team, ground, player.getYaw());
+		if (mob == null) return;
+		if (!player.isCreative()) egg.decrement(1);
+		world.spawnParticles(ParticleTypes.POOF, ground.getX() + 0.5, ground.getY() + 1.5, ground.getZ() + 0.5, 20, 0.6, 1.0, 0.6, 0.02);
+		world.playSound(null, ground.up(), SoundEvents.ENTITY_IRON_GOLEM_REPAIR, SoundCategory.PLAYERS, 1.0f, 1.0f);
+		player.sendMessage(Text.literal(kind.korean + " 소환! 성을 지켜줄 거예요.").formatted(team.formatting), true);
 	}
 
 	// ------------------------------------------------------------------ 상점 NPC
@@ -298,13 +326,16 @@ public class GameManager {
 		for (CwTeam t : CwTeam.values()) {
 			gs.gateHp.put(t, cfg.gateHp);
 			gs.coreHp.put(t, cfg.coreHp);
-			gs.turretLevel.put(t, new int[4]);
-			gs.turretUuid.put(t, new UUID[4]);
+			gs.turretLevel.put(t, new int[]{1, 1, 1, 1});
+			gs.turretUuid.put(t, new UUID[GameState.TURRET_SLOTS]);
 			restoreGate(world, gs.castle(t));
 		}
 		gs.running = true;
 		gs.markDirty();
 		server.getGameRules().get(GameRules.DO_MOB_SPAWNING).set(false, server);
+		// 눈사람이 비에 녹지 않도록 맑은 날씨로 고정
+		server.getGameRules().get(GameRules.DO_WEATHER_CYCLE).set(false, server);
+		world.setWeather(24000 * 7, 0, false, false);
 		Coins.showSidebar(server.getScoreboard());
 
 		for (ServerPlayerEntity p : new ServerPlayerEntity[]{red, blue}) {
@@ -319,9 +350,10 @@ public class GameManager {
 			p.giveItemStack(RuleBook.create());
 			p.giveItemStack(new ItemStack(CwItems.SHOP_EGG));
 			p.giveItemStack(new ItemStack(CwItems.TURRET_SHOP_EGG));
-			p.giveItemStack(new ItemStack(Items.IRON_PICKAXE));
+			p.giveItemStack(new ItemStack(Items.STONE_PICKAXE));
 			p.setSpawnPoint(World.OVERWORLD, sp, 0.0f, true, false);
 		}
+		for (CwTeam t : CwTeam.values()) for (int i = 0; i < 4; i++) ensureTurrets(world, gs, t, i);
 		updateBars();
 		for (int i = 3; i >= 1; i--) {
 			int n = i;
@@ -370,15 +402,19 @@ public class GameManager {
 		List<Entity> remove = new ArrayList<>();
 		for (Entity e : world.iterateEntities()) {
 			if (e.getCommandTags().contains(MobSetup.TAG_MOB) || e.getCommandTags().contains(MobSetup.TAG_RIDER)
-					|| e.getCommandTags().contains(MobSetup.TAG_TURRET)) remove.add(e);
+					|| e.getCommandTags().contains(MobSetup.TAG_TURRET) || e instanceof com.castlewar.mob.CwFireballEntity) remove.add(e);
 		}
 		for (Entity e : remove) e.discard();
 	}
 
 	// ------------------------------------------------------------------ 포탑
 
+	public static final int TURRET_MAX = 4;
+	/** 탑 위에서 스켈레톤이 서는 자리 (탑 중심 기준) */
+	private static final int[][] TURRET_OFFSETS = {{0, 0}, {1, -1}, {-1, 1}, {-1, -1}};
+
 	public static int turretCost(int nextLevel) {
-		return 1 << (nextLevel - 1); // 1,2,4,8,16
+		return CwConfig.get().turretPrice(nextLevel);
 	}
 
 	public static String buyTurret(ServerPlayerEntity player, int index) {
@@ -388,21 +424,18 @@ public class GameManager {
 		CastleData c = gs.castle(team);
 		if (c == null) return "성이 없어요!";
 		int[] lv = gs.turretLevel.get(team);
-		if (lv[index] >= 5) return "이미 최대 레벨이에요!";
-		int next = lv[index] + 1;
+		if (lv[index] >= TURRET_MAX) return "이미 최대 단계예요!";
+		int next = Math.max(2, lv[index] + 1);
 		int cost = turretCost(next);
 		if (!player.isCreative()) {
-			int have = player.getInventory().count(Items.DIAMOND);
-			if (have < cost) return "다이아몬드가 부족해요! (필요: " + cost + "개, 보유: " + have + "개)";
-			removeItems(player, Items.DIAMOND, cost);
+			if (!Coins.spend(player, cost)) return "코인이 부족해요! (필요: " + cost + ", 보유: " + Coins.get(player) + ")";
 		}
 		lv[index] = next;
 		gs.markDirty();
 		ServerWorld world = overworld();
-		SkeletonEntity turret = ensureTurret(world, gs, team, index);
-		if (turret != null) {
-			world.spawnParticles(ParticleTypes.TOTEM_OF_UNDYING, turret.getX(), turret.getY() + 1, turret.getZ(), 30, 0.5, 1, 0.5, 0.3);
-		}
+		ensureTurrets(world, gs, team, index);
+		BlockPos top = c.towerTop(index);
+		world.spawnParticles(ParticleTypes.TOTEM_OF_UNDYING, top.getX() + 0.5, top.getY() + 1, top.getZ() + 0.5, 30, 1, 1, 1, 0.3);
 		world.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
 		return null;
 	}
@@ -418,68 +451,79 @@ public class GameManager {
 		}
 	}
 
-	private static SkeletonEntity ensureTurret(ServerWorld world, GameState gs, CwTeam team, int index) {
-		int level = gs.turretLevel.get(team)[index];
-		if (level <= 0) return null;
+	/** 탑 하나의 포탑 스켈레톤 목록 (레벨 수만큼, 없으면 새로 소환) */
+	private static List<SkeletonEntity> ensureTurrets(ServerWorld world, GameState gs, CwTeam team, int tower) {
+		List<SkeletonEntity> out = new ArrayList<>();
+		int level = Math.min(TURRET_MAX, gs.turretLevel.get(team)[tower]);
 		CastleData c = gs.castle(team);
-		UUID id = gs.turretUuid.get(team)[index];
-		SkeletonEntity sk = null;
-		if (id != null && world.getEntity(id) instanceof SkeletonEntity existing && existing.isAlive()) sk = existing;
-		if (sk == null) {
-			BlockPos top = c.towerTop(index);
-			if (!world.isChunkLoaded(top.getX() >> 4, top.getZ() >> 4)) return null;
-			sk = EntityType.SKELETON.create(world);
-			if (sk == null) return null;
-			sk.refreshPositionAndAngles(top.getX() + 0.5, top.getY(), top.getZ() + 0.5, c.facing > 0 ? -90.0f : 90.0f, 0);
-			sk.addCommandTag(MobSetup.TAG_TURRET);
-			sk.addCommandTag(team.tag());
-			sk.setAiDisabled(true);
-			sk.setInvulnerable(true);
-			sk.setPersistent();
-			sk.setCanPickUpLoot(false);
-			java.util.Arrays.fill(sk.armorDropChances, 0.0f);
-			java.util.Arrays.fill(sk.handDropChances, 0.0f);
-			sk.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
-			sk.equipStack(EquipmentSlot.HEAD, MobSetup.teamHelmet(team));
-			world.spawnEntity(sk);
-			gs.turretUuid.get(team)[index] = sk.getUuid();
-			gs.markDirty();
+		if (c == null) return out;
+		UUID[] ids = gs.turretUuid.get(team);
+		BlockPos top = c.towerTop(tower);
+		for (int k = 0; k < TURRET_MAX; k++) {
+			int slot = tower * TURRET_MAX + k;
+			SkeletonEntity sk = null;
+			if (ids[slot] != null && world.getEntity(ids[slot]) instanceof SkeletonEntity existing && existing.isAlive()) sk = existing;
+			if (k >= level) {
+				if (sk != null) sk.discard();
+				ids[slot] = null;
+				continue;
+			}
+			if (sk == null) {
+				if (!world.isChunkLoaded(top.getX() >> 4, top.getZ() >> 4)) continue;
+				sk = EntityType.SKELETON.create(world);
+				if (sk == null) continue;
+				int[] off = TURRET_OFFSETS[k];
+				sk.refreshPositionAndAngles(top.getX() + 0.5 + off[0], top.getY(), top.getZ() + 0.5 + off[1], c.facing > 0 ? -90.0f : 90.0f, 0);
+				sk.addCommandTag(MobSetup.TAG_TURRET);
+				sk.addCommandTag(team.tag());
+				sk.setAiDisabled(true);
+				sk.setInvulnerable(true);
+				sk.setPersistent();
+				sk.setCanPickUpLoot(false);
+				java.util.Arrays.fill(sk.armorDropChances, 0.0f);
+				java.util.Arrays.fill(sk.handDropChances, 0.0f);
+				sk.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+				sk.equipStack(EquipmentSlot.HEAD, MobSetup.teamHelmet(team));
+				world.spawnEntity(sk);
+				ids[slot] = sk.getUuid();
+				gs.markDirty();
+			}
+			sk.setCustomName(Text.literal("🏹 포탑 " + level + "단계").formatted(team.formatting, Formatting.BOLD));
+			sk.setCustomNameVisible(k == 0);
+			out.add(sk);
 		}
-		sk.setCustomName(Text.literal("🏹 포탑 Lv." + level).formatted(team.formatting, Formatting.BOLD));
-		sk.setCustomNameVisible(true);
-		return sk;
+		return out;
 	}
 
 	private static void tickTurrets(ServerWorld world, GameState gs) {
 		int range = CwConfig.get().turretRange;
+		float atk = CwConfig.get().turretAtk;
 		for (CwTeam team : CwTeam.values()) {
 			if (gs.castle(team) == null) continue;
-			int[] lv = gs.turretLevel.get(team);
 			for (int i = 0; i < 4; i++) {
-				if (lv[i] <= 0) continue;
-				SkeletonEntity sk = ensureTurret(world, gs, team, i);
-				if (sk == null) continue;
-				Box box = sk.getBoundingBox().expand(range);
-				LivingEntity best = null;
-				double bestD = (double) range * range;
-				for (LivingEntity e : world.getEntitiesByClass(LivingEntity.class, box, e -> isEnemyOf(team, e, gs))) {
-					double d = e.squaredDistanceTo(sk);
-					if (d < bestD) {
-						bestD = d;
-						best = e;
+				for (SkeletonEntity sk : ensureTurrets(world, gs, team, i)) {
+					Box box = sk.getBoundingBox().expand(range);
+					LivingEntity best = null;
+					double bestD = (double) range * range;
+					for (LivingEntity e : world.getEntitiesByClass(LivingEntity.class, box, e -> isEnemyOf(team, e, gs))) {
+						double d = e.squaredDistanceTo(sk);
+						if (d < bestD) {
+							bestD = d;
+							best = e;
+						}
 					}
+					if (best == null) continue;
+					Vec3d from = sk.getEyePos();
+					Vec3d to = best.getPos().add(0, best.getHeight() * 0.6, 0);
+					float yaw = (float) (MathHelper.atan2(to.z - from.z, to.x - from.x) * (180.0 / Math.PI)) - 90.0f;
+					sk.setYaw(yaw);
+					sk.setHeadYaw(yaw);
+					sk.setBodyYaw(yaw);
+					sk.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+					CwAttackGoal.trail(world, ParticleTypes.CRIT, from, to);
+					world.playSound(null, sk.getBlockPos(), SoundEvents.ENTITY_SKELETON_SHOOT, SoundCategory.HOSTILE, 1.0f, 1.2f);
+					best.damage(world.getDamageSources().mobAttack(sk), atk);
 				}
-				if (best == null) continue;
-				Vec3d from = sk.getEyePos();
-				Vec3d to = best.getPos().add(0, best.getHeight() * 0.6, 0);
-				float yaw = (float) (MathHelper.atan2(to.z - from.z, to.x - from.x) * (180.0 / Math.PI)) - 90.0f;
-				sk.setYaw(yaw);
-				sk.setHeadYaw(yaw);
-				sk.setBodyYaw(yaw);
-				sk.swingHand(net.minecraft.util.Hand.MAIN_HAND);
-				CwAttackGoal.trail(world, ParticleTypes.CRIT, from, to);
-				world.playSound(null, sk.getBlockPos(), SoundEvents.ENTITY_SKELETON_SHOOT, SoundCategory.HOSTILE, 1.0f, 1.2f);
-				best.damage(world.getDamageSources().mobAttack(sk), lv[i]);
 			}
 		}
 	}
@@ -509,22 +553,16 @@ public class GameManager {
 		if (tick % 10 == 0) tickRiders(world);
 	}
 
-	/** 창 기병: 말과 좀비 중 하나가 죽으면 같이 사라짐 */
+	/** (예전 버전의 창 기병) 탈것이 없는 기수는 정리 */
 	private static void tickRiders(ServerWorld world) {
 		List<Entity> kill = new ArrayList<>();
 		for (Entity e : world.iterateEntities()) {
 			if (e.getCommandTags().contains(MobSetup.TAG_RIDER)) {
 				Entity v = e.getVehicle();
 				if (v == null || !v.isAlive()) kill.add(e);
-			} else if (e instanceof MobEntity m && m.getCommandTags().contains(MobSetup.TAG_MOB)
-					&& MobSetup.kindOf(m) == MobKind.SPEAR_ZOMBIE) {
-				Entity rider = m.getFirstPassenger();
-				if ((rider == null || !rider.isAlive()) && m.age > 40) kill.add(m);
 			}
 		}
-		for (Entity e : kill) {
-			if (e instanceof LivingEntity le && le.isAlive()) le.kill();
-		}
+		for (Entity e : kill) e.discard();
 	}
 
 	// ------------------------------------------------------------------ 보스바 / 연출

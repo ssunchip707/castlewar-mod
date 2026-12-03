@@ -40,6 +40,7 @@ public class CastleWar implements ModInitializer {
 		CwConfig.load();
 		CwBlocks.init();
 		CwItems.init();
+		com.castlewar.registry.CwEntities.init();
 
 		PayloadTypeRegistry.playS2C().register(OpenSummonPayload.ID, OpenSummonPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SummonRequestPayload.ID, SummonRequestPayload.CODEC);

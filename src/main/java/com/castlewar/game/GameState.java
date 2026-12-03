@@ -24,13 +24,15 @@ public class GameState extends PersistentState {
 	public final Map<CwTeam, int[]> turretLevel = new EnumMap<>(CwTeam.class);
 	public final Map<CwTeam, UUID[]> turretUuid = new EnumMap<>(CwTeam.class);
 	public boolean running = false;
+	/** 탑 4개 × 탑당 최대 4마리 */
+	public static final int TURRET_SLOTS = 16;
 
 	public GameState() {
 		for (CwTeam t : CwTeam.values()) {
 			gateHp.put(t, 0);
 			coreHp.put(t, 0);
 			turretLevel.put(t, new int[4]);
-			turretUuid.put(t, new UUID[4]);
+			turretUuid.put(t, new UUID[TURRET_SLOTS]);
 		}
 	}
 
@@ -75,7 +77,7 @@ public class GameState extends PersistentState {
 			tn.putInt("core", core(t));
 			tn.putIntArray("turretLevel", turretLevel.get(t));
 			UUID[] ids = turretUuid.get(t);
-			for (int i = 0; i < 4; i++) if (ids[i] != null) tn.putUuid("turret" + i, ids[i]);
+			for (int i = 0; i < TURRET_SLOTS; i++) if (ids[i] != null) tn.putUuid("turret" + i, ids[i]);
 			nbt.put(t.id, tn);
 		}
 		nbt.putBoolean("running", running);
@@ -102,7 +104,7 @@ public class GameState extends PersistentState {
 			int[] lv = tn.getIntArray("turretLevel");
 			if (lv.length == 4) s.turretLevel.put(t, lv);
 			UUID[] ids = s.turretUuid.get(t);
-			for (int i = 0; i < 4; i++) if (tn.containsUuid("turret" + i)) ids[i] = tn.getUuid("turret" + i);
+			for (int i = 0; i < TURRET_SLOTS; i++) if (tn.containsUuid("turret" + i)) ids[i] = tn.getUuid("turret" + i);
 		}
 		s.running = nbt.getBoolean("running");
 		return s;

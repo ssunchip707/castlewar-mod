@@ -108,6 +108,16 @@ public class CwCommands {
 		root.then(intSetting("startcoins", 0, c -> c.startCoins, (c, v) -> c.startCoins = v, "시작 코인"));
 		root.then(intSetting("orerespawn", 0, c -> c.oreRespawnSeconds, (c, v) -> c.oreRespawnSeconds = v, "특수 돌 재생 시간(초, 0=재생 안 함)"));
 		root.then(intSetting("turretrange", 4, c -> c.turretRange, (c, v) -> c.turretRange = v, "포탑 사거리"));
+		root.then(intSetting("turretatk", 0, c -> c.turretAtk, (c, v) -> c.turretAtk = v, "포탑 스켈레톤 한 마리 공격력"));
+		var tp = literal("turretprice");
+		for (int lv = 2; lv <= GameManager.TURRET_MAX; lv++) {
+			int level = lv;
+			tp.then(intSetting(String.valueOf(level), 0, c -> c.turretPrice(level), (c, v) -> {
+				c.turretPrice(level);
+				c.turretPrices[level - 2] = v;
+			}, "포탑 " + level + "단계 업그레이드 가격"));
+		}
+		root.then(tp);
 		root.then(intSetting("gap", 20, c -> c.castleGap, (c, v) -> c.castleGap = v, "성 사이 간격 (다음 /cw build 부터 적용)"));
 		root.then(literal("ghastscale").then(argument("value", DoubleArgumentType.doubleArg(0.1, 2.0)).executes(ctx -> {
 			CwConfig.get().ghastScale = DoubleArgumentType.getDouble(ctx, "value");
@@ -125,22 +135,28 @@ public class CwCommands {
 				ok(ctx.getSource(), k.korean + " 체력 = " + CwConfig.get().stats(k).hp);
 				return 1;
 			})));
-			km.then(literal("atk").then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
-				CwConfig.get().stats(k).atk = IntegerArgumentType.getInteger(ctx, "value");
+			km.then(literal("atk").then(argument("value", DoubleArgumentType.doubleArg(0)).executes(ctx -> {
+				CwConfig.get().stats(k).atk = DoubleArgumentType.getDouble(ctx, "value");
 				CwConfig.save();
-				ok(ctx.getSource(), k.korean + " 공격력 = " + CwConfig.get().stats(k).atk);
-				return 1;
-			})));
-			km.then(literal("diamonds").then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
-				CwConfig.get().stats(k).diamonds = IntegerArgumentType.getInteger(ctx, "value");
-				CwConfig.save();
-				ok(ctx.getSource(), k.korean + " 필요 다이아몬드 = " + CwConfig.get().stats(k).diamonds);
+				ok(ctx.getSource(), k.korean + " 공격력 = " + CwConfig.num(CwConfig.get().stats(k).atk));
 				return 1;
 			})));
 			km.then(literal("price").then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
 				CwConfig.get().stats(k).price = IntegerArgumentType.getInteger(ctx, "value");
 				CwConfig.save();
-				ok(ctx.getSource(), k.korean + " 가격 = " + CwConfig.get().stats(k).price);
+				ok(ctx.getSource(), k.korean + " 코인 가격 = " + CwConfig.get().stats(k).price);
+				return 1;
+			})));
+			km.then(literal("emeralds").then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
+				CwConfig.get().stats(k).emeralds = IntegerArgumentType.getInteger(ctx, "value");
+				CwConfig.save();
+				ok(ctx.getSource(), k.korean + " 필요 에메랄드 = " + CwConfig.get().stats(k).emeralds);
+				return 1;
+			})));
+			km.then(literal("iron").then(argument("value", IntegerArgumentType.integer(0)).executes(ctx -> {
+				CwConfig.get().stats(k).iron = IntegerArgumentType.getInteger(ctx, "value");
+				CwConfig.save();
+				ok(ctx.getSource(), k.korean + " 필요 철 = " + CwConfig.get().stats(k).iron);
 				return 1;
 			})));
 			mob.then(km);
@@ -164,7 +180,7 @@ public class CwCommands {
 		root.then(shop);
 
 		var sell = literal("sell");
-		sell.then(intSetting("cobblestone", 0, c -> c.sellCobblestone, (c, v) -> c.sellCobblestone = v, "조약돌 판매가"));
+		sell.then(intSetting("cobblestone", 0, c -> c.sellCobblestone, (c, v) -> c.sellCobblestone = v, "조약돌 반 세트(32개) 판매가"));
 		sell.then(intSetting("iron", 0, c -> c.sellIron, (c, v) -> c.sellIron = v, "철 판매가"));
 		sell.then(intSetting("gold", 0, c -> c.sellGold, (c, v) -> c.sellGold = v, "금 판매가"));
 		sell.then(intSetting("diamond", 0, c -> c.sellDiamond, (c, v) -> c.sellDiamond = v, "다이아 판매가"));
@@ -193,12 +209,14 @@ public class CwCommands {
 			line(s, "시작 코인 (startcoins)", c.startCoins);
 			line(s, "특수 돌 재생 초 (orerespawn)", c.oreRespawnSeconds);
 			line(s, "포탑 사거리 (turretrange)", c.turretRange);
+			line(s, "포탑 공격력 (turretatk)", c.turretAtk);
+			s.sendFeedback(() -> Text.literal("포탑 업그레이드 가격 (turretprice): 2단계 " + c.turretPrice(2) + " / 3단계 " + c.turretPrice(3) + " / 4단계 " + c.turretPrice(4)), false);
 			line(s, "성 간격 (gap)", c.castleGap);
 			s.sendFeedback(() -> Text.literal("가스트 크기 (ghastscale): " + c.ghastScale), false);
-			s.sendFeedback(() -> Text.literal("판매가: 조약돌 " + c.sellCobblestone + " / 철 " + c.sellIron + " / 금 " + c.sellGold + " / 다이아 " + c.sellDiamond), false);
+			s.sendFeedback(() -> Text.literal("판매가: 조약돌 32개 " + c.sellCobblestone + " / 철 " + c.sellIron + " / 금 " + c.sellGold + " / 다이아 " + c.sellDiamond), false);
 			for (MobKind k : MobKind.values()) {
 				CwConfig.MobStats st = c.stats(k);
-				s.sendFeedback(() -> Text.literal(k.korean + " (" + k.id + "): 체력 " + st.hp + " / 공격력 " + st.atk + " / 가격 " + st.price + (st.diamonds > 0 ? " + 다이아 " + st.diamonds : "")).formatted(Formatting.AQUA), false);
+				s.sendFeedback(() -> Text.literal(k.korean + " (" + k.id + "): 체력 " + st.hp + " / 공격력 " + CwConfig.num(st.atk) + " / 가격 " + st.priceText()).formatted(Formatting.AQUA), false);
 			}
 			GameState gs = GameState.get(GameManager.server());
 			for (CwTeam t : CwTeam.values()) {

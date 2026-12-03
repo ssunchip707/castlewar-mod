@@ -6,7 +6,14 @@ import com.castlewar.game.CwTeam;
 import com.castlewar.game.GameManager;
 import com.castlewar.game.GameState;
 import com.castlewar.game.MobKind;
+import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.WardenEntity;
+import net.minecraft.entity.passive.IronGolemEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.particle.ItemStackParticleEffect;
+import net.minecraft.text.Text;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.GhastEntity;
@@ -85,6 +92,7 @@ public class CwAttackGoal extends Goal {
 	@Override
 	public void tick() {
 		if (!(mob.getWorld() instanceof ServerWorld world)) return;
+		if (tickLifetime(world, mob, kind, team)) return;
 		GameState gs = GameState.get(world.getServer());
 		CwTeam enemy = team.opposite();
 		CastleData castle = gs.castle(enemy);
@@ -133,7 +141,7 @@ public class CwAttackGoal extends Goal {
 			mob.setAttacking(false);
 			if (--repath <= 0) {
 				repath = 10;
-				mob.getNavigation().startMovingTo(moveTo.x, moveTo.y, moveTo.z, kind == MobKind.SPEAR_ZOMBIE ? 1.6 : 1.0);
+				mob.getNavigation().startMovingTo(moveTo.x, moveTo.y, moveTo.z, 1.0);
 			}
 			return;
 		}
@@ -142,25 +150,56 @@ public class CwAttackGoal extends Goal {
 		mob.setAttacking(true);
 		if (cooldown > 0) return;
 		cooldown = kind.attackInterval();
-		int atk = CwConfig.get().stats(kind).atk;
+		float atk = (float) CwConfig.get().stats(kind).atk;
 
-		if (kind.ranged()) {
+		if (kind == MobKind.SNOW_GOLEM) {
+			Vec3d from = mob.getEyePos();
+			trail(world, new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(Items.SNOWBALL)), from, aim);
+			world.playSound(null, mob.getBlockPos(), SoundEvents.ENTITY_SNOW_GOLEM_SHOOT, SoundCategory.HOSTILE, 1.0f, 1.0f);
+			world.spawnParticles(ParticleTypes.SNOWFLAKE, aim.x, aim.y, aim.z, 8, 0.3, 0.3, 0.3, 0.05);
+		} else if (kind.ranged()) {
 			Vec3d from = mob.getEyePos();
 			trail(world, ParticleTypes.CRIT, from, aim);
 			world.playSound(null, mob.getBlockPos(), SoundEvents.ENTITY_SKELETON_SHOOT, SoundCategory.HOSTILE, 1.0f, 1.0f);
 			mob.swingHand(Hand.MAIN_HAND);
 		} else {
-			mob.swingHand(Hand.MAIN_HAND);
-			if (mob.hasPassengers() && mob.getFirstPassenger() instanceof LivingEntity rider) {
-				rider.swingHand(Hand.MAIN_HAND);
-			}
+			attackAnim(world, mob);
 		}
 
 		if (gateAlive) {
-			GameManager.damageGate(world, enemy, atk);
+			GameManager.damageGate(world, enemy, Math.round(atk));
 		} else if (targetEntity != null) {
 			targetEntity.damage(world.getDamageSources().mobAttack(mob), atk);
 		}
+	}
+
+	/** 근접 공격 모션 (철골렘/워든은 팔 휘두르기 상태값, 나머지는 손 휘두르기) */
+	public static void attackAnim(ServerWorld world, MobEntity mob) {
+		if (mob instanceof IronGolemEntity || mob instanceof WardenEntity) {
+			world.sendEntityStatus(mob, EntityStatuses.PLAY_ATTACK_SOUND);
+			if (mob instanceof WardenEntity) {
+				world.playSound(null, mob.getBlockPos(), SoundEvents.ENTITY_WARDEN_ATTACK_IMPACT, SoundCategory.HOSTILE, 1.0f, 1.0f);
+			} else {
+				world.playSound(null, mob.getBlockPos(), SoundEvents.ENTITY_IRON_GOLEM_ATTACK, SoundCategory.HOSTILE, 1.0f, 1.0f);
+			}
+		} else {
+			mob.swingHand(Hand.MAIN_HAND);
+		}
+	}
+
+	/** 지속 시간이 끝난 몬스터를 없앤다. 없앴으면 true. 남은 시간은 이름표에 표시. */
+	public static boolean tickLifetime(ServerWorld world, MobEntity mob, MobKind kind, CwTeam team) {
+		if (kind.lifetimeSeconds() <= 0 || world.getTime() % 20 != 0) return false;
+		long at = MobSetup.expireAt(mob);
+		if (at < 0) return false;
+		long left = (at - world.getTime()) / 20;
+		if (left <= 0) {
+			world.spawnParticles(ParticleTypes.POOF, mob.getX(), mob.getY() + 1, mob.getZ(), 20, 0.5, 0.8, 0.5, 0.02);
+			mob.discard();
+			return true;
+		}
+		mob.setCustomName(Text.literal("[" + team.korean + "] " + kind.korean + " (" + left / 60 + ":" + String.format("%02d", left % 60) + ")").formatted(team.formatting));
+		return false;
 	}
 
 	private void tickCreeper(ServerWorld world, GameState gs, CastleData castle, double dist, boolean gateAlive) {
@@ -191,12 +230,12 @@ public class CwAttackGoal extends Goal {
 	}
 
 	private void explode(ServerWorld world, CastleData castle, boolean gateAlive) {
-		int atk = CwConfig.get().stats(kind).atk;
+		float atk = (float) CwConfig.get().stats(kind).atk;
 		Vec3d c = mob.getPos();
 		world.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y + 1, c.z, 1, 0, 0, 0, 0);
 		world.playSound(null, mob.getBlockPos(), SoundEvents.ENTITY_DRAGON_FIREBALL_EXPLODE, SoundCategory.HOSTILE, 4.0f, 0.8f);
 		if (gateAlive && distToBox(c, castle.gateBox()) < 4.0) {
-			GameManager.damageGate(world, team.opposite(), atk);
+			GameManager.damageGate(world, team.opposite(), Math.round(atk));
 		}
 		GameState gs = GameState.get(world.getServer());
 		for (ServerPlayerEntity p : world.getPlayers()) {
@@ -235,15 +274,13 @@ public class CwAttackGoal extends Goal {
 		ghast.setShooting(true);
 		shootAnim = 10;
 		Vec3d from = ghast.getPos().add(0, ghast.getHeight() / 2.0, 0);
-		trail(world, ParticleTypes.FLAME, from, aim);
-		world.spawnParticles(ParticleTypes.EXPLOSION, aim.x, aim.y, aim.z, 1, 0, 0, 0, 0);
+		Vec3d dir = aim.subtract(from).normalize();
+		CwFireballEntity fb = new CwFireballEntity(world, ghast, team, (float) CwConfig.get().stats(kind).atk);
+		Vec3d start = from.add(dir.multiply(1.5));
+		fb.refreshPositionAndAngles(start.x, start.y, start.z, 0, 0);
+		fb.setVelocity(dir.multiply(0.6));
+		world.spawnEntity(fb);
 		world.playSound(null, ghast.getBlockPos(), SoundEvents.ENTITY_GHAST_SHOOT, SoundCategory.HOSTILE, 2.0f, 1.0f);
-		int atk = CwConfig.get().stats(kind).atk;
-		if (gateAlive) {
-			GameManager.damageGate(world, team.opposite(), atk);
-		} else if (targetEntity != null) {
-			targetEntity.damage(world.getDamageSources().mobAttack(ghast), atk);
-		}
 	}
 
 	public static void trail(ServerWorld world, ParticleEffect particle, Vec3d from, Vec3d to) {

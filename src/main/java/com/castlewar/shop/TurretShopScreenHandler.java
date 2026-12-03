@@ -1,6 +1,8 @@
 package com.castlewar.shop;
 
 import com.castlewar.game.CastleData;
+import com.castlewar.game.Coins;
+import com.castlewar.game.CwConfig;
 import com.castlewar.game.CwTeam;
 import com.castlewar.game.GameManager;
 import com.castlewar.game.GameState;
@@ -19,7 +21,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-/** 포탑 상점 UI: 탑 4개에 스켈레톤 설치/업그레이드 (다이아몬드 사용). */
+/** 포탑 상점 UI: 탑 4개의 스켈레톤 수를 코인으로 늘린다. */
 public class TurretShopScreenHandler extends GenericContainerScreenHandler {
 	private static final int[] TOWER_SLOTS = {10, 12, 14, 16};
 	private static final int INFO = 22;
@@ -45,33 +47,34 @@ public class TurretShopScreenHandler extends GenericContainerScreenHandler {
 		GameState gs = GameState.get(player.getServer());
 		CwTeam team = gs.teamOf(player.getUuid());
 		CastleData castle = team != null ? gs.castle(team) : null;
-		int diamonds = player.getInventory().count(Items.DIAMOND);
-		inv.setStack(INFO, GuiItems.named(Items.DIAMOND,
-				Text.literal("보유 다이아몬드: " + diamonds).formatted(Formatting.AQUA, Formatting.BOLD),
-				"설치 1개 → 2렙 2개 → 3렙 4개 → 4렙 8개 → 5렙 16개",
-				"공격력 = 레벨"));
+		CwConfig cfg = CwConfig.get();
+		inv.setStack(INFO, GuiItems.named(Items.SUNFLOWER,
+				Text.literal("보유 코인: " + Coins.get(player)).formatted(Formatting.YELLOW, Formatting.BOLD),
+				"탑마다 1단계 스켈레톤 1마리가 기본으로 있어요",
+				"2단계 " + cfg.turretPrice(2) + "코인 → 2마리",
+				"3단계 " + cfg.turretPrice(3) + "코인 → 3마리",
+				"4단계 " + cfg.turretPrice(4) + "코인 → 4마리",
+				"한 마리 공격력 " + cfg.turretAtk));
 		if (team == null || castle == null) {
 			inv.setStack(13, GuiItems.named(Items.BARRIER, Text.literal("팀 또는 성이 없어요").formatted(Formatting.RED)));
 			return;
 		}
 		int[] lv = gs.turretLevel.get(team);
 		for (int i = 0; i < 4; i++) {
-			int level = lv[i];
+			int level = Math.max(1, lv[i]);
 			String name = (i + 1) + "번 " + castle.towerName(i);
 			ItemStack icon;
-			if (level >= 5) {
-				icon = GuiItems.named(Items.WITHER_SKELETON_SKULL, Text.literal(name + " - Lv.5 (MAX)").formatted(Formatting.LIGHT_PURPLE, Formatting.BOLD),
-						"공격력 5", "최대 레벨이에요!");
-			} else if (level == 0) {
-				icon = GuiItems.named(Items.BONE, Text.literal(name + " - 비어있음").formatted(Formatting.WHITE, Formatting.BOLD),
-						"클릭해서 스켈레톤 설치", "비용: 다이아몬드 " + GameManager.turretCost(1) + "개");
+			if (level >= GameManager.TURRET_MAX) {
+				icon = GuiItems.named(Items.WITHER_SKELETON_SKULL, Text.literal(name + " - " + level + "단계 (MAX)").formatted(Formatting.LIGHT_PURPLE, Formatting.BOLD),
+						"스켈레톤 " + level + "마리", "최대 단계예요!");
 			} else {
-				icon = GuiItems.named(Items.SKELETON_SKULL, Text.literal(name + " - Lv." + level).formatted(Formatting.GREEN, Formatting.BOLD),
-						"공격력 " + level,
-						"클릭해서 Lv." + (level + 1) + " 업그레이드",
-						"비용: 다이아몬드 " + GameManager.turretCost(level + 1) + "개");
+				icon = GuiItems.named(Items.SKELETON_SKULL, Text.literal(name + " - " + level + "단계").formatted(Formatting.GREEN, Formatting.BOLD),
+						"스켈레톤 " + level + "마리 (한 마리 공격력 " + cfg.turretAtk + ")",
+						"클릭해서 " + (level + 1) + "단계로 업그레이드",
+						"→ 스켈레톤 " + (level + 1) + "마리",
+						"비용: " + GameManager.turretCost(level + 1) + " 코인");
 			}
-			icon.setCount(Math.max(1, level));
+			icon.setCount(level);
 			inv.setStack(TOWER_SLOTS[i], icon);
 		}
 	}
@@ -87,7 +90,7 @@ public class TurretShopScreenHandler extends GenericContainerScreenHandler {
 				player.playSoundToPlayer(SoundEvents.ENTITY_VILLAGER_NO, SoundCategory.MASTER, 0.7f, 1.0f);
 				player.sendMessage(Text.literal(err).formatted(Formatting.RED), true);
 			} else {
-				player.sendMessage(Text.literal("포탑 설치/업그레이드 완료!").formatted(Formatting.GREEN), true);
+				player.sendMessage(Text.literal("포탑 업그레이드 완료!").formatted(Formatting.GREEN), true);
 			}
 		}
 		refresh();

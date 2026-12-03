@@ -18,18 +18,30 @@ public class CwConfig {
 
 	public static class MobStats {
 		public int hp;
-		public int atk;
+		public double atk;
+		/** 코인 가격 */
 		public int price;
-		/** 구매 시 코인과 함께 필요한 다이아몬드 개수 */
-		public int diamonds;
+		/** 코인과 함께 필요한 에메랄드 개수 */
+		public int emeralds;
+		/** 코인과 함께 필요한 철 개수 */
+		public int iron;
 
 		public MobStats() {}
 
-		public MobStats(int hp, int atk, int price, int diamonds) {
+		public MobStats(int hp, double atk, int price, int emeralds, int iron) {
 			this.hp = hp;
 			this.atk = atk;
 			this.price = price;
-			this.diamonds = diamonds;
+			this.emeralds = emeralds;
+			this.iron = iron;
+		}
+
+		public String priceText() {
+			StringBuilder b = new StringBuilder();
+			if (price > 0) b.append(price).append(" 코인");
+			if (emeralds > 0) b.append(b.length() > 0 ? " + " : "").append("에메랄드 ").append(emeralds).append("개");
+			if (iron > 0) b.append(b.length() > 0 ? " + " : "").append("철 ").append(iron).append("개");
+			return b.length() > 0 ? b.toString() : "무료";
 		}
 	}
 
@@ -41,11 +53,16 @@ public class CwConfig {
 	public int oreRespawnSeconds = 3;
 	public double ghastScale = 0.5;
 	public int turretRange = 28;
+	/** 포탑 스켈레톤 한 마리 공격력 */
+	public int turretAtk = 4;
+	/** 포탑 2, 3, 4단계 업그레이드 가격 (코인) */
+	public int[] turretPrices = {50, 80, 120};
 	public int castleGap = 150;
-	public int sellCobblestone = 1;
-	public int sellIron = 4;
-	public int sellGold = 8;
-	public int sellDiamond = 15;
+	/** 조약돌 반 세트(32개)당 판매가 */
+	public int sellCobblestone = 3;
+	public int sellIron = 3;
+	public int sellGold = 5;
+	public int sellDiamond = 8;
 	public Map<MobKind, MobStats> mobs = new EnumMap<>(MobKind.class);
 	/** 플레이어 탭 상품 가격 (없으면 기본값) */
 	public Map<String, Integer> shopPrices = new java.util.HashMap<>();
@@ -59,10 +76,24 @@ public class CwConfig {
 	public MobStats stats(MobKind kind) {
 		MobStats s = mobs.get(kind);
 		if (s == null) {
-			s = new MobStats(kind.defaultHp, kind.defaultAtk, kind.defaultPrice, kind.defaultDiamonds());
+			s = defaults(kind);
 			mobs.put(kind, s);
 		}
 		return s;
+	}
+
+	/** 8.0 → "8", 8.5 → "8.5" */
+	public static String num(double v) {
+		return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
+	}
+
+	public static MobStats defaults(MobKind k) {
+		return new MobStats(k.defaultHp, k.defaultAtk, k.defaultPrice, k.defaultEmeralds, k.defaultIron);
+	}
+
+	public int turretPrice(int nextLevel) {
+		if (turretPrices == null || turretPrices.length < 3) turretPrices = new int[]{50, 80, 120};
+		return turretPrices[Math.max(0, Math.min(2, nextLevel - 2))];
 	}
 
 	public static CwConfig get() {
@@ -86,12 +117,23 @@ public class CwConfig {
 		}
 		if (cfg == null) cfg = new CwConfig();
 		if (cfg.mobs == null) cfg.mobs = new EnumMap<>(MobKind.class);
+		cfg.mobs.remove(null);
 		if (cfg.shopPrices == null) cfg.shopPrices = new java.util.HashMap<>();
 		for (MobKind k : MobKind.values()) cfg.stats(k);
-		if (cfg.configVersion < 2) {
-			for (MobKind k : MobKind.values()) cfg.stats(k).diamonds = k.defaultDiamonds();
-			cfg.configVersion = 2;
+		if (cfg.configVersion < 3) {
+			// v3 밸런스 패치: 몬스터/판매가/상점 가격을 새 기본값으로
+			CwConfig d = new CwConfig();
+			for (MobKind k : MobKind.values()) cfg.mobs.put(k, defaults(k));
+			cfg.sellCobblestone = d.sellCobblestone;
+			cfg.sellIron = d.sellIron;
+			cfg.sellGold = d.sellGold;
+			cfg.sellDiamond = d.sellDiamond;
+			cfg.turretAtk = d.turretAtk;
+			cfg.turretPrices = d.turretPrices;
+			cfg.shopPrices.clear();
+			cfg.configVersion = 3;
 		}
+		if (cfg.turretPrices == null || cfg.turretPrices.length < 3) cfg.turretPrices = new int[]{50, 80, 120};
 		instance = cfg;
 		save();
 	}
