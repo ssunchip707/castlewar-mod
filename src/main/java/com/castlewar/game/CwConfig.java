@@ -133,6 +133,13 @@ public class CwConfig {
 			cfg.shopPrices.clear();
 			cfg.configVersion = 3;
 		}
+		if (cfg.configVersion < 4) {
+			// v4: 돌 곡괭이 10코인, 철골렘 1.5배, 헤비 좀비 체력 40
+			cfg.shopPrices.remove("stone_pickaxe");
+			cfg.mobs.put(MobKind.GOLEM, defaults(MobKind.GOLEM));
+			cfg.stats(MobKind.HEAVY_ZOMBIE).hp = MobKind.HEAVY_ZOMBIE.defaultHp;
+			cfg.configVersion = 4;
+		}
 		if (cfg.turretPrices == null || cfg.turretPrices.length < 3) cfg.turretPrices = new int[]{50, 80, 120};
 		instance = cfg;
 		save();

@@ -39,7 +39,7 @@ public class PlayerShop {
 			new Entry("iron_axe", "철 도끼", 20, Currency.COIN, 20, () -> new ItemStack(Items.IRON_AXE)),
 			new Entry("bow", "활", 21, Currency.COIN, 20, () -> new ItemStack(Items.BOW)),
 			new Entry("arrow", "화살 16개", 22, Currency.COIN, 8, () -> new ItemStack(Items.ARROW, 16)),
-			new Entry("stone_pickaxe", "돌 곡괭이", 23, Currency.COIN, 15, () -> new ItemStack(Items.STONE_PICKAXE)),
+			new Entry("stone_pickaxe", "돌 곡괭이", 23, Currency.COIN, 10, () -> new ItemStack(Items.STONE_PICKAXE)),
 			new Entry("golden_apple", "황금 사과", 24, Currency.COIN, 30, () -> new ItemStack(Items.GOLDEN_APPLE)),
 			new Entry("cooked_beef", "스테이크 8개", 25, Currency.COIN, 5, () -> new ItemStack(Items.COOKED_BEEF, 8)),
 			// 물약 (에메랄드)

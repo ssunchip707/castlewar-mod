@@ -107,7 +107,7 @@ public class MobSetup {
 				if (mob == null) return null;
 				helmet = false;
 			}
-			case GOLEM, GUARD_GOLEM -> {
+			case GOLEM -> {
 				IronGolemEntity g = EntityType.IRON_GOLEM.create(world);
 				if (g == null) return null;
 				g.setPlayerCreated(true);
@@ -167,7 +167,7 @@ public class MobSetup {
 			if (kind == null || team == null) return;
 			mob.goalSelector.clear(g -> true);
 			mob.targetSelector.clear(g -> true);
-			mob.goalSelector.add(0, kind.defender() ? new CwGuardGoal(mob, kind, team) : new CwAttackGoal(mob, kind, team));
+			mob.goalSelector.add(0, new CwAttackGoal(mob, kind, team));
 			GameManager.joinScoreboardTeam(mob, team);
 		} else if (mob.getCommandTags().contains(TAG_RIDER) || mob.getCommandTags().contains(TAG_TURRET)) {
 			mob.goalSelector.clear(g -> true);

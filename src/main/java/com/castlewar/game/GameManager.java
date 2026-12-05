@@ -155,7 +155,6 @@ public class GameManager {
 	public static void handleSummon(ServerPlayerEntity player, int kindIndex, BlockPos ground) {
 		if (kindIndex < 0 || kindIndex >= MobKind.values().length) return;
 		MobKind kind = MobKind.values()[kindIndex];
-		if (kind.defender()) return;
 		GameState gs = GameState.get(server);
 		CwTeam team = gs.teamOf(player.getUuid());
 		if (team == null) return;
@@ -189,33 +188,6 @@ public class GameManager {
 			world.playSound(null, ground.up(), SoundEvents.ENTITY_EVOKER_CAST_SPELL, SoundCategory.PLAYERS, 1.0f, 1.0f);
 			player.sendMessage(Text.literal(kind.korean + " 소환!").formatted(team.formatting), true);
 		}
-	}
-
-	/** 수비 철골렘: 내 성 안에 소환 */
-	public static void spawnGuard(ServerPlayerEntity player, ItemStack egg, MobKind kind, BlockPos ground) {
-		GameState gs = GameState.get(server);
-		CwTeam team = gs.teamOf(player.getUuid());
-		if (team == null) {
-			player.sendMessage(Text.literal("팀이 없어요!").formatted(Formatting.RED), true);
-			return;
-		}
-		CastleData home = gs.castle(team);
-		if (home == null || !home.insideOuterProtected(ground.up())) {
-			player.sendMessage(Text.literal("내 성 안에서만 소환할 수 있어요!").formatted(Formatting.RED), true);
-			return;
-		}
-		ServerWorld world = player.getServerWorld();
-		if (!world.getBlockState(ground.up()).getCollisionShape(world, ground.up()).isEmpty()
-				|| !world.getBlockState(ground.up(2)).getCollisionShape(world, ground.up(2)).isEmpty()) {
-			player.sendMessage(Text.literal("소환할 공간이 없어요!").formatted(Formatting.RED), true);
-			return;
-		}
-		MobEntity mob = MobSetup.spawn(world, kind, team, ground, player.getYaw());
-		if (mob == null) return;
-		if (!player.isCreative()) egg.decrement(1);
-		world.spawnParticles(ParticleTypes.POOF, ground.getX() + 0.5, ground.getY() + 1.5, ground.getZ() + 0.5, 20, 0.6, 1.0, 0.6, 0.02);
-		world.playSound(null, ground.up(), SoundEvents.ENTITY_IRON_GOLEM_REPAIR, SoundCategory.PLAYERS, 1.0f, 1.0f);
-		player.sendMessage(Text.literal(kind.korean + " 소환! 성을 지켜줄 거예요.").formatted(team.formatting), true);
 	}
 
 	// ------------------------------------------------------------------ 상점 NPC
@@ -505,9 +477,16 @@ public class GameManager {
 					Box box = sk.getBoundingBox().expand(range);
 					LivingEntity best = null;
 					double bestD = (double) range * range;
+					boolean bestTaunts = false;
 					for (LivingEntity e : world.getEntitiesByClass(LivingEntity.class, box, e -> isEnemyOf(team, e, gs))) {
 						double d = e.squaredDistanceTo(sk);
-						if (d < bestD) {
+						if (d >= (double) range * range) continue;
+						MobKind ek = MobSetup.kindOf(e);
+						boolean taunts = ek != null && ek.taunts() && e.getCommandTags().contains(MobSetup.TAG_MOB);
+						// 헤비 좀비가 사거리 안에 있으면 무조건 먼저 노린다
+						if (bestTaunts && !taunts) continue;
+						if ((taunts && !bestTaunts) || d < bestD) {
+							bestTaunts = taunts;
 							bestD = d;
 							best = e;
 						}

@@ -29,8 +29,8 @@ public class ShopScreenHandler extends GenericContainerScreenHandler {
 	private enum Tab { MOBS, PLAYER, UPGRADE, SELL }
 
 	private static final int TAB_MOBS = 1, TAB_PLAYER = 3, TAB_UPGRADE = 5, TAB_SELL = 7, COIN = 8, SELL_ALL = 40;
-	/** MobKind 순서대로: 공격 몬스터 9종 + 수비 철골렘 */
-	private static final int[] EGG_SLOTS = {19, 20, 21, 22, 23, 24, 25, 29, 30, 33};
+	/** MobKind 순서대로 */
+	private static final int[] EGG_SLOTS = {19, 20, 21, 22, 23, 24, 25, 30, 32};
 	private static final int HELD = 13;
 	private static final int[] UPGRADE_SLOTS = {28, 30, 32, 34};
 	private static final int[] ORE_SLOTS = {20, 21, 23, 24};
@@ -97,7 +97,7 @@ public class ShopScreenHandler extends GenericContainerScreenHandler {
 					MobKind k = kinds[i];
 					CwConfig.MobStats s = CwConfig.get().stats(k);
 					inv.setStack(EGG_SLOTS[i], GuiItems.named(new ItemStack(CwItems.egg(k)),
-							Text.literal(k.korean + " 스폰알").formatted(k.defender() ? Formatting.GOLD : Formatting.AQUA, Formatting.BOLD),
+							Text.literal(k.korean + " 스폰알").formatted(Formatting.AQUA, Formatting.BOLD),
 							k.description(),
 							"체력 " + s.hp + " / 공격력 " + CwConfig.num(s.atk),
 							"",
