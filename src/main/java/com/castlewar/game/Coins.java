@@ -1,5 +1,6 @@
 package com.castlewar.game;
 
+import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.scoreboard.ScoreboardCriterion;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.scoreboard.ScoreboardObjective;
@@ -25,14 +26,22 @@ public class Coins {
 		sb.setObjectiveSlot(ScoreboardDisplaySlot.SIDEBAR, objective(sb));
 	}
 
+	/** 이름만 있는 점수 주인 (팀 머리말이 들어간 표시 이름을 점수에 저장하지 않기 위해) */
+	private static ScoreHolder holder(ServerPlayerEntity p) {
+		return ScoreHolder.fromName(p.getNameForScoreboard());
+	}
+
 	public static int get(ServerPlayerEntity p) {
 		ServerScoreboard sb = p.getServer().getScoreboard();
-		return sb.getOrCreateScore(p, objective(sb)).getScore();
+		return sb.getOrCreateScore(holder(p), objective(sb)).getScore();
 	}
 
 	public static void set(ServerPlayerEntity p, int value) {
 		ServerScoreboard sb = p.getServer().getScoreboard();
-		sb.getOrCreateScore(p, objective(sb)).setScore(Math.max(0, value));
+		var score = sb.getOrCreateScore(holder(p), objective(sb));
+		score.setScore(Math.max(0, value));
+		// 사이드바가 팀 머리말([레드])을 직접 붙이므로 표시 이름은 비워둔다 (안 그러면 [레드] [레드] 로 두 번 나옴)
+		score.setDisplayText(null);
 	}
 
 	public static void add(ServerPlayerEntity p, int delta) {
