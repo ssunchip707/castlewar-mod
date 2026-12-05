@@ -60,6 +60,12 @@ public class CwCommands {
 			return 1;
 		}));
 
+		root.then(literal("reset").executes(ctx -> {
+			GameManager.resetGame();
+			ok(ctx.getSource(), "플레이 기록을 지웠어요. (팀, 코인, 성 체력 보스바, 포탑, 몬스터) 성 건물과 설정은 그대로예요.");
+			return 1;
+		}));
+
 		for (CwTeam t : CwTeam.values()) {
 			root.then(literal("team").then(argument("player", EntityArgumentType.player()).then(literal(t.id).executes(ctx -> {
 				ServerPlayerEntity p = EntityArgumentType.getPlayer(ctx, "player");

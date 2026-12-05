@@ -20,6 +20,7 @@
 | `/cw build` | 성 2개 + 경기장 생성 |
 | `/cw start <red> <blue>` | 게임 시작 |
 | `/cw stop` | 게임 중지, 몬스터/포탑 정리 |
+| `/cw reset` | 플레이 기록 초기화 (팀, 코인, 성 체력 보스바, 포탑, 몬스터). 성 건물/설정은 유지 |
 | `/cw team <player> red\|blue` | 팀 지정 |
 | `/cw give <player> ore [개수]` | 특수 돌 지급 |
 | `/cw give <player> shop` / `turretshop` | 상점 / 포탑 상점 스폰알 |

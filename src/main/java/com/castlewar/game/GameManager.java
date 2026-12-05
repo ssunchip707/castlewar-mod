@@ -369,6 +369,37 @@ public class GameManager {
 		for (ServerBossBar bar : BARS.values()) bar.clearPlayers();
 	}
 
+	/**
+	 * 플레이 기록 초기화: 게임 중지, 몬스터/포탑 제거, 팀 배정 해제, 성문/코어 체력·포탑 단계 초기화,
+	 * 보스바 숨기기, 코인 스코어보드 삭제. 성(위치/건물)과 설정, 상점 NPC는 그대로 둔다.
+	 */
+	public static void resetGame() {
+		GameState gs = GameState.get(server);
+		gs.running = false;
+		clearGameEntities(overworld());
+		gs.players.clear();
+		for (CwTeam t : CwTeam.values()) {
+			gs.gateHp.put(t, 0);
+			gs.coreHp.put(t, 0);
+			gs.turretLevel.put(t, new int[4]);
+			gs.turretUuid.put(t, new UUID[GameState.TURRET_SLOTS]);
+		}
+		gs.markDirty();
+		ServerScoreboard sb = server.getScoreboard();
+		for (CwTeam t : CwTeam.values()) {
+			Team team = sb.getTeam(t.scoreboardTeam());
+			if (team == null) continue;
+			for (String member : new ArrayList<>(team.getPlayerList())) sb.removeScoreHolderFromTeam(member, team);
+		}
+		var coin = sb.getNullableObjective(Coins.OBJECTIVE);
+		if (coin != null) sb.removeObjective(coin);
+		for (ServerBossBar bar : BARS.values()) {
+			bar.clearPlayers();
+			bar.setVisible(false);
+		}
+		CORE_HIT_COOLDOWN.clear();
+	}
+
 	/** 소환된 몬스터와 포탑을 모두 제거 (상점 NPC는 유지) */
 	public static void clearGameEntities(ServerWorld world) {
 		List<Entity> remove = new ArrayList<>();
