@@ -9,7 +9,8 @@ public class AotClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		for (TitanKind k : TitanKind.values()) {
-			EntityRendererRegistry.register(AotEntities.type(k), ctx -> new TitanRenderer(ctx, k));
+			if (k.hasModel()) EntityRendererRegistry.register(AotEntities.type(k), ctx -> new TitanGeoRenderer(ctx, k));
+			else EntityRendererRegistry.register(AotEntities.type(k), ctx -> new TitanRenderer(ctx, k));
 		}
 	}
 }

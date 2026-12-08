@@ -4,7 +4,7 @@ from PIL import Image
 
 OUT = sys.argv[1]
 K = {  # id: (skin, hair or None, eye, style)
- 'pure_small': (0xE8B89A, 0x5A3A22, 0x302010, 'grin'),
+ # pure_small: 직접 만든 GeckoLib 모델 텍스처 사용 (tools/titan_model)
  'pure_medium': (0xD9A385, None, 0x302010, 'grin'),
  'pure_large': (0xC98F72, 0x3A2A1A, 0x302010, 'grin'),
  'pure_fat': (0xF0C2A8, 0x8A6A40, 0x302010, 'grin'),

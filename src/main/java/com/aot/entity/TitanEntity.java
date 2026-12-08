@@ -20,13 +20,21 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * 거인. 몸은 거의 안 아프고 뒷목(목덜미)을 베야 한다.
  * 일반 거인은 뒷목 한 방에 죽고, 지성 거인은 뒷목에 큰 피해.
  */
-public class TitanEntity extends HostileEntity {
+public class TitanEntity extends HostileEntity implements GeoEntity {
 	private int lastHitAge = -1000;
+	private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
 	public TitanEntity(EntityType<? extends TitanEntity> type, World world) {
 		super(type, world);
@@ -124,6 +132,37 @@ public class TitanEntity extends HostileEntity {
 			sw.spawnParticles(ParticleTypes.POOF, getX(), getY() + k.height * 0.5, getZ(), 40, k.width * 0.5, k.height * 0.4, k.width * 0.5, 0.02);
 			sw.playSound(null, getX(), getY(), getZ(), SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.HOSTILE, 3.0f, 0.5f);
 		}
+	}
+
+	// ------------------------------------------------------------ 애니메이션 (GeckoLib)
+
+	@Override
+	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+		String p = "animation." + kind().id + ".";
+		RawAnimation idle = RawAnimation.begin().thenLoop(p + "idle");
+		RawAnimation walk = RawAnimation.begin().thenLoop(p + "walk");
+		RawAnimation run = RawAnimation.begin().thenLoop(p + "run");
+		RawAnimation death = RawAnimation.begin().thenPlayAndHold(p + "death");
+		controllers.add(new AnimationController<>(this, "main", 5, state -> {
+			if (this.isDead()) return state.setAndContinue(death);
+			if (state.isMoving()) return state.setAndContinue(state.getLimbSwingAmount() > 0.55f ? run : walk);
+			return state.setAndContinue(idle);
+		}));
+		controllers.add(new AnimationController<>(this, "action", 2, state -> PlayState.STOP)
+				.triggerableAnim("attack_grab", RawAnimation.begin().thenPlay(p + "attack_grab"))
+				.triggerableAnim("attack_swipe", RawAnimation.begin().thenPlay(p + "attack_swipe"))
+				.triggerableAnim("eat", RawAnimation.begin().thenPlay(p + "eat"))
+				.triggerableAnim("roar", RawAnimation.begin().thenPlay(p + "roar")));
+	}
+
+	@Override
+	public AnimatableInstanceCache getAnimatableInstanceCache() {
+		return geoCache;
+	}
+
+	/** 모델이 있는 거인만 애니메이션 신호를 보냄 */
+	public void playAction(String name) {
+		if (kind().hasModel() && !getWorld().isClient) triggerAnim("action", name);
 	}
 
 	@Override

@@ -90,6 +90,7 @@ public class TitanGoal extends Goal {
 		double dy = t.getY() - mob.getY();
 		if (horiz > mob.reach() || dy < -2 || dy > k.height + 1) return;
 		mob.swingHand(Hand.MAIN_HAND);
+		mob.playAction(mob.getRandom().nextBoolean() ? "attack_grab" : "attack_swipe");
 		mob.tryAttack(t);
 		mob.getWorld().playSound(null, mob.getX(), mob.getY() + k.height * 0.5, mob.getZ(),
 				SoundEvents.ENTITY_RAVAGER_ATTACK, SoundCategory.HOSTILE, 1.5f, 0.6f);

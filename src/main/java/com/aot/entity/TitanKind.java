@@ -48,6 +48,18 @@ public enum TitanKind {
 		this.skin = skin;
 	}
 
+	/** 직접 만든 GeckoLib 모델이 있는 거인 → 모델 키(블럭). 없으면 0 (임시 사람 모델) */
+	public float modelHeight() {
+		return switch (this) {
+			case PURE_SMALL -> 4.0f;
+			default -> 0f;
+		};
+	}
+
+	public boolean hasModel() {
+		return modelHeight() > 0;
+	}
+
 	public static TitanKind byId(String id) {
 		for (TitanKind k : values()) if (k.id.equals(id)) return k;
 		return null;

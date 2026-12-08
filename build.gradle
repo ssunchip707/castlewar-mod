@@ -20,11 +20,17 @@ loom {
 	}
 }
 
+repositories {
+	maven { name = 'GeckoLib'; url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	// 거인 모델/애니메이션. jar 안에 같이 넣어서 따로 설치할 필요 없음
+	modImplementation include("software.bernie.geckolib:geckolib-fabric-1.21.1:${project.geckolib_version}")
 }
 
 processResources {
