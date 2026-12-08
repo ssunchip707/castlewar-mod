@@ -1,0 +1,17 @@
+{
+  "entity.aot.pure_small": "Pure Small",
+  "entity.aot.pure_medium": "Pure Medium",
+  "entity.aot.pure_large": "Pure Large",
+  "entity.aot.pure_fat": "Pure Fat",
+  "entity.aot.abnormal_runner": "Abnormal Runner",
+  "entity.aot.abnormal_crawler": "Abnormal Crawler",
+  "entity.aot.attack_titan": "Attack Titan",
+  "entity.aot.female_titan": "Female Titan",
+  "entity.aot.jaw_titan": "Jaw Titan",
+  "entity.aot.cart_titan": "Cart Titan",
+  "entity.aot.warhammer_titan": "Warhammer Titan",
+  "entity.aot.armored_titan": "Armored Titan",
+  "entity.aot.beast_titan": "Beast Titan",
+  "entity.aot.colossal_titan": "Colossal Titan",
+  "entity.aot.founding_titan": "Founding Titan"
+}

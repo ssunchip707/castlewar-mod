@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "aot",
+  "version": "${version}",
+  "name": "Attack on Titan (진격의 거인)",
+  "description": "스테이지/웨이브형 진격의 거인 컨텐츠 모드",
+  "authors": [
+    "ssunchip707"
+  ],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.aot.AotMod"
+    ],
+    "client": [
+      "com.aot.client.AotClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

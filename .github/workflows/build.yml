@@ -1,0 +1,36 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: chmod +x gradlew && ./gradlew build --no-daemon
+      - name: Remove sources jar
+        run: rm -f build/libs/*-sources.jar
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: aot-mod
+          path: build/libs/aot-*.jar
+          if-no-files-found: error
+      - name: Publish latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aot-latest
+          target_commitish: ${{ github.sha }}
+          name: 진격의 거인 모드 (최신 빌드)
+          body: "Fabric 1.21.1 / 커밋 ${{ github.sha }}\n\n`aot-x.x.x.jar` 를 받아서 mods 폴더에 넣으세요. (Fabric API 필요)"
+          prerelease: true
+          make_latest: false
+          files: build/libs/aot-*.jar

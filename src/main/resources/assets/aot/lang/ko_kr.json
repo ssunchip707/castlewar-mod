@@ -1,0 +1,17 @@
+{
+  "entity.aot.pure_small": "소형 거인",
+  "entity.aot.pure_medium": "중형 거인",
+  "entity.aot.pure_large": "대형 거인",
+  "entity.aot.pure_fat": "뚱보 거인",
+  "entity.aot.abnormal_runner": "기행종 (달리는 거인)",
+  "entity.aot.abnormal_crawler": "기행종 (기어다니는 거인)",
+  "entity.aot.attack_titan": "진격의 거인",
+  "entity.aot.female_titan": "여성형 거인",
+  "entity.aot.jaw_titan": "턱 거인",
+  "entity.aot.cart_titan": "차력 거인",
+  "entity.aot.warhammer_titan": "전퇴 거인",
+  "entity.aot.armored_titan": "갑옷 거인",
+  "entity.aot.beast_titan": "짐승 거인",
+  "entity.aot.colossal_titan": "초대형 거인",
+  "entity.aot.founding_titan": "시조 거인"
+}
