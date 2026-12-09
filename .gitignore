@@ -4,3 +4,5 @@
 /run/
 .idea/
 *.iml
+__pycache__/
+*.pkl

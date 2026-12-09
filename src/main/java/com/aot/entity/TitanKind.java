@@ -51,7 +51,7 @@ public enum TitanKind {
 	/** 직접 만든 GeckoLib 모델이 있는 거인 → 모델 키(블럭). 없으면 0 (임시 사람 모델) */
 	public float modelHeight() {
 		return switch (this) {
-			case PURE_SMALL -> 4.0f;
+			case PURE_SMALL -> 65.5f / 16f; // 모델 키 65.5px
 			default -> 0f;
 		};
 	}
