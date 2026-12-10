@@ -20,7 +20,6 @@ import java.util.List;
  */
 public class AotSettings {
 	public static final int CURRENT_VERSION = 1;
-	private static AotSettings INSTANCE = new AotSettings();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
 	public int version = CURRENT_VERSION;
@@ -135,6 +134,8 @@ public class AotSettings {
 			{10, 20, 35, 10, 15, 10},
 	};
 	private static final TitanKind[] PURES = {TitanKind.PURE_SMALL, TitanKind.PURE_MEDIUM, TitanKind.PURE_LARGE, TitanKind.PURE_FAT, TitanKind.ABNORMAL_RUNNER, TitanKind.ABNORMAL_CRAWLER};
+	// 주의: 위 표들(NAMES, MIX ...)보다 뒤에 있어야 함. 앞에 두면 기본값 만들 때 표가 아직 null 이라 서버가 켜지자마자 크래시.
+	private static AotSettings INSTANCE = new AotSettings();
 
 	public static List<Stage> defaultStages() {
 		List<Stage> list = new ArrayList<>();
