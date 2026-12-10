@@ -19,10 +19,10 @@ boxes = build_boxes(solid, bidx, names, org, vs)
 for b in boxes:
     b.dens = mod.DENS.get(b.bone, mod.DEFAULT_DENS)
 print('boxes', len(boxes), 'faces', sum(len(b.faces) for b in boxes), f'{time.time()-t:.1f}s')
-tex, th = bake(boxes, 1024, make_shader(S, mod.PAL, mod.paint, interior=mod.interior))
-print('tex 1024x%d' % th, f'{time.time()-t:.1f}s')
+tex, th = bake(boxes, getattr(mod, 'TEX_W', 1024), make_shader(S, mod.PAL, mod.paint, interior=mod.interior))
+print('tex', getattr(mod, 'TEX_W', 1024), th, f'{time.time()-t:.1f}s')
 tex.save(os.path.join(out, name + '.png'))
-export_geo(os.path.join(out, name + '.geo.json'), name, S.bones, boxes, 1024, th)
+export_geo(os.path.join(out, name + '.geo.json'), name, S.bones, boxes, getattr(mod, 'TEX_W', 1024), th)
 json.dump(anims.humanoid(name), open(os.path.join(out, name + '.animation.json'), 'w'), indent=1)
 # 미리보기
 views = [render(boxes, tex, yaw=y, size=800, mc_light=False) for y in (0, 35, 90, 160)]

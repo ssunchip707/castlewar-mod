@@ -115,6 +115,55 @@ S.add_mirrored('foot', 'right_leg', foot, k=0.7)
 S.add_mirrored('ankle', 'right_leg', lambda s: ellipsoid(M(s, AN), (1.2, 1.2, 1.2)), k=0.5)
 
 
+# ------------------------------------------------------------------ 명암용 굴곡 (블럭 모양은 그대로, 그늘과 빛만 생김)
+from sculpt import _len
+
+
+def polyline(pts, r):
+    pts = np.asarray(pts, float)
+    def f(P):
+        d = np.full(len(P), np.inf)
+        for a, b in zip(pts[:-1], pts[1:]):
+            ba = b - a
+            h = np.clip((P - a) @ ba / (ba @ ba), 0, 1)
+            d = np.minimum(d, _len(P - a - h[:, None] * ba))
+        return d - r
+    return f
+
+
+def on_surface(pts):
+    return S.project(np.asarray(pts, float), iters=5)
+
+
+def rib_curve(s, yk, span, drop, n=9):
+    th = np.radians(np.linspace(span[0], span[1], n))
+    y = yk - drop * (th - th[0]) / (th[-1] - th[0])
+    pts = np.stack([s * np.sin(th) * 8.0, y, 0.6 - np.cos(th) * 7.0], -1)
+    return on_surface(pts)
+
+
+for s in (1, -1):
+    # 갈비뼈 6줄: 복장뼈에서 옆구리로 내려감 (가슴 근육 아래로 드러남)
+    for k in range(6):
+        yk = 34.2 - k * 1.3
+        S.bump(polyline(rib_curve(s, yk, (max(14 + k * 3, 38 - k * 8), 112), 2.4 + k * 0.25), 0.3 - k * 0.015), k=0.22)
+    # 갈비뼈 아래 활 (늑골궁)
+    S.bump(polyline(on_surface([(s * 0.6, 31.0, -6), (s * 2.2, 29.9, -6), (s * 3.8, 28.6, -6), (s * 5.0, 27.6, -4)]), 0.38), k=0.35)
+    # 골반뼈 돌출
+    S.bump(polyline(on_surface([(s * 3.0, 25.0, -6), (s * 4.3, 26.0, -4), (s * 5.2, 26.4, -1)]), 0.45), k=0.35)
+    # 견갑골 가장자리 (등)
+    S.bump(polyline(on_surface([(s * 1.4, 38.2, 9), (s * 2.6, 35.4, 9), (s * 4.4, 33.8, 9), (s * 5.4, 36.4, 8)]), 0.4), k=0.3)
+    # 쇄골 위 움푹 / 목 힘줄
+    S.bump(polyline(on_surface([(s * 0.9, 38.4, -6), (s * 1.6, 41.6, -6)]), 0.35), k=0.25)
+# 복장뼈 골, 배 가운데 골 (오목)
+S.bump(polyline(on_surface([(0, 37.2, -6), (0, 31.2, -6)]), 0.32), k=0.3, raised=False)
+S.bump(polyline(on_surface([(0, 30.0, -6), (0, 25.2, -6)]), 0.28), k=0.3, raised=False)
+# 등뼈 마디 (굽은 등을 따라 튀어나옴)
+for yv in np.arange(27.0, 41.5, 1.25):
+    c = on_surface([(0, yv, 10)])[0]
+    S.bump((lambda c: (lambda P: _len(P - c) - 0.5))(c), k=0.25)
+
+
 def grin_mid(x):
     return MOUTH_Y + 0.045 * x * x
 
@@ -234,11 +283,6 @@ def paint(Q, n, col, c):
 
     # ---- 몸 선: 갈비뼈 몇 줄, 배꼽, 엉덩이 골, 등뼈
     bodyf = (z < -1.2) & (y < 40) & ~hair
-    for s in (1, -1):
-        for k in range(3):
-            ry_ = 31.2 - k * 1.5
-            rib = poly_dist(x, y, [(s * 2.2, ry_ + 0.7), (s * 3.6, ry_), (s * 5.0, ry_ - 0.6)])
-            put(bodyf & (rib < 0.09), LINE, 0.45)
     nav = ellipse_val(x, y, 0, 27.4, 0.22, 0.4)
     put(bodyf & (nav < 1) & (z < -3), LINE)
     put((z > 3.0) & (ax < 0.1) & (y > 20.5) & (y < 25.0), LINE, 0.8)
@@ -258,6 +302,7 @@ def interior(P, boxes):
     return np.where(teeth[:, None], TEETH_SH[None], out)
 
 
-DENS = {'head': 5.0, 'jaw': 5.0}
-DEFAULT_DENS = 3.0
+DENS = {'head': 8.0, 'jaw': 8.0}
+DEFAULT_DENS = 6.0
+TEX_W = 2048
 FACE_VIEW = (HC + (0, -1.0, -4.0), 26)

@@ -116,6 +116,7 @@ class Sculpt:
         self.prims = []
         self.bones = []          # (name, parent, pivot)
         self.mirror = {}         # 오른쪽 그룹 -> 왼쪽 그룹
+        self.detail = []         # 명암용 굴곡 (블럭 모양엔 안 들어가고, 그늘/선만 만듦): (f, k, 볼록=True/오목=False)
 
     def bone(self, name, parent, pivot):
         self.bones.append((name, parent, np.asarray(pivot, float)))
@@ -171,9 +172,21 @@ class Sculpt:
             matname = np.where(better, p.mat, matname)
         return np.array(groups, dtype=object)[np.argmin(G, 0)], matname
 
-    def normal(self, P, eps=0.15):
+    def bump(self, f, k=0.3, raised=True):
+        self.detail.append((f, k, raised))
+
+    def eval_shade(self, P):
+        """명암 계산용 거리: 기본 모양 + 굴곡(갈비뼈, 근육 골 등)"""
+        d = self.eval(P)
+        for f, k, raised in self.detail:
+            v = f(P)
+            d = smin(d, v, k) if raised else smax(d, -v, k)
+        return d
+
+    def normal(self, P, eps=0.15, fn=None):
+        fn = fn or self.eval
         e = np.eye(3) * eps
-        n = np.stack([self.eval(P + e[i]) - self.eval(P - e[i]) for i in range(3)], -1)
+        n = np.stack([fn(P + e[i]) - fn(P - e[i]) for i in range(3)], -1)
         return n / np.maximum(_len(n), 1e-9)[:, None]
 
     def project(self, P, iters=3):

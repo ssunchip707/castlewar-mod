@@ -27,7 +27,8 @@ def make_shader(S, pal, paint=None, light=(0.62, 0.62, -0.48), line_w=0.13, inte
     def shader(P, Nface, boxes):
         d0 = S.eval(P)
         Q = S.project(P, 3)
-        n = S.normal(Q)
+        n0 = S.normal(Q)
+        n = S.normal(Q, eps=0.08, fn=S.eval_shade) if S.detail else n0
         d, per = S.eval(Q, detail=True)
         _, mat = S.labels(Q, per)
         hair = mat == 'hair'
@@ -36,7 +37,7 @@ def make_shader(S, pal, paint=None, light=(0.62, 0.62, -0.48), line_w=0.13, inte
         t = n @ L
         ao = np.ones(len(Q))
         for dist, w in ((0.5, 0.9), (1.2, 0.6), (2.2, 0.35)):
-            ao -= w * np.maximum(0, dist - S.eval(Q + n * dist)) / dist
+            ao -= w * np.maximum(0, dist - S.eval(Q + n0 * dist)) / dist
         ao = np.clip(ao, 0, 1)
         lit = (t > 0.12).astype(float)
         # 경계를 아주 살짝 부드럽게 (한 텍셀)

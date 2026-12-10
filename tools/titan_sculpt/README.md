@@ -10,3 +10,6 @@ python3 build.py pure_small /tmp/out      # geo.json, png, animation.json, previ
 cp /tmp/out/pure_small.{geo.json,animation.json,png} → assets/aot/{geo,animations,textures}/entity/titan/
 ```
 모델 키(px)를 `TitanKind.modelHeight()` 에 맞춰 적을 것 (pure_small = 63.5px).
+
+명암용 굴곡: `S.bump(f, k, raised)` 로 갈비뼈·근육 골 같은 작은 굴곡을 넣으면 블럭 모양은 그대로 두고 그늘/빛만 생긴다.
+텍스처 밀도: 모듈의 `DENS`(뼈별), `DEFAULT_DENS`, `TEX_W` (pure_small: 몸 6, 얼굴 8, 2048 폭 → 2048x1024).
