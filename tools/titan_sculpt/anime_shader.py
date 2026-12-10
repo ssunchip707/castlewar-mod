@@ -74,7 +74,7 @@ def make_shader(S, pal, paint=None, light=(0.62, 0.62, -0.48), line_w=0.13, inte
 
         # ---- 모델별 그림 (얼굴 등)
         if paint is not None:
-            col = paint(Q, n, col, dict(lit=lit, ao=ao, hair=hair, pal=pal, P=P, d0=d0, boxes=boxes))
+            col = paint(Q, n, col, dict(lit=lit, t=t, ao=ao, hair=hair, pal=pal, P=P, d0=d0, boxes=boxes))
 
         # ---- 안쪽 면 (뼈 사이 경계, 평소엔 안 보이고 움직일 때 보임)
         inner = d0 < -0.45

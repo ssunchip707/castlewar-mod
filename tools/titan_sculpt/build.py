@@ -27,7 +27,8 @@ json.dump(anims.humanoid(name), open(os.path.join(out, name + '.animation.json')
 # 미리보기
 views = [render(boxes, tex, yaw=y, size=800, mc_light=False) for y in (0, 35, 90, 160)]
 lo = np.min([b.lo for b in boxes], 0); hi = np.max([b.hi for b in boxes], 0)
-face = render(boxes, tex, yaw=20, pitch=4, size=800, center=np.array([0, 56.5, -3]), height=17, mc_light=False)
+fc, fh = mod.FACE_VIEW
+face = render(boxes, tex, yaw=20, pitch=4, size=800, center=np.asarray(fc, float), height=fh, mc_light=False)
 sheet = Image.new('RGB', (800 * 5, 800))
 for i, im in enumerate(views + [face]):
     sheet.paste(im, (i * 800, 0))

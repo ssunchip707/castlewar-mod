@@ -9,4 +9,4 @@
 python3 build.py pure_small /tmp/out      # geo.json, png, animation.json, preview.png
 cp /tmp/out/pure_small.{geo.json,animation.json,png} → assets/aot/{geo,animations,textures}/entity/titan/
 ```
-모델 키(px)를 `TitanKind.modelHeight()` 에 맞춰 적을 것 (pure_small = 65.5px).
+모델 키(px)를 `TitanKind.modelHeight()` 에 맞춰 적을 것 (pure_small = 63.5px).
