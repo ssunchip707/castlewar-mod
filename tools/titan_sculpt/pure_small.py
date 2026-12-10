@@ -276,8 +276,6 @@ def paint(Q, n, col, c):
     for s in (1, -1):
         corner = poly_dist(x, y, [(s * (GRIN_W - 0.3), grin_mid(GRIN_W - 0.3)), (s * (GRIN_W + 0.5), grin_mid(GRIN_W) + 0.2), (s * (GRIN_W + 0.7), grin_mid(GRIN_W) + 1.2)])
         put(mfront & (corner < 0.1), LINE)
-        fold = poly_dist(x, y, [(s * 2.4, HC[1] - 1.6), (s * 3.6, HC[1] - 2.4), (s * 4.9, HC[1] - 3.4), (s * 5.9, HC[1] - 4.4)])
-        put(front & (fold < 0.09), LINE, 0.85)
     chin = ellipse_val(x, y, 0, HC[1] - 9.6, 2.0, 0.8)
     put(front & (np.abs(chin - 1) < 0.07) & (y < HC[1] - 9.4), LINE, 0.6)
 
